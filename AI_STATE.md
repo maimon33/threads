@@ -19,6 +19,8 @@
 - `cli/detectors/*.js` → terminal detector plugins; `cli/runner.js` feeds them
 - `extension/` → Chrome MV3 extension; `detectors/` (background) and `content/detectors/` (in-page) plugins
 - `src/terminalTabs.js` → macOS AppleScript for iTerm2/Terminal: read the front tab's TTY, focus a tab by TTY
+- `install.sh` / `install.ps1` → source installers (clone or use own checkout, npm ci, `threads` on PATH, launcher, opt-in shell/Claude hooks, `--uninstall`)
+- `docs/INSTALL.md` → install guide and platform notes
 - `assets/trayTemplate*.png` → generated monochrome tray icon
 
 ## Conventions
@@ -55,3 +57,8 @@
 - `threads claude-hook` (+ `install-claude-hooks`, installed in Assi's ~/.claude/settings.json next to their own iTerm2 `cc-status` hook). Thread key `shell:<tty>` found via the ancestor process, so the shell hook and Claude share one thread per tab.
 - Strip 📌 button / tray item pins the last-front iTerm2/Terminal tab; jump focuses that tab by TTY.
 - Shortcut not firing in Claude: undiagnosed. Each fire is now logged to `<userData>/hotkey.log` with the front app.
+
+### 2026-12-20 — Installers and tooltips
+- install.sh tested on macOS (sandboxed HOME) and Debian 12 in Docker (install, CLI, bash hook, uninstall). install.ps1 only parse-checked (no Windows machine).
+- Every button has a hover title.
+- Next: packaged builds (electron-builder) so users don't need Node; the repo must be pushed before the curl/irm one-liners work.

@@ -96,7 +96,7 @@ mkdir -p "$BIN"
 chmod +x "$DIR/cli/threads.js"
 ln -sf "$DIR/cli/threads.js" "$BIN/threads"
 say "Installed the threads command in $BIN"
-case ":$PATH:" in *":$BIN:"*) ;; *) echo "    Add $BIN to your PATH to use it, e.g.: echo 'export PATH=\"$BIN:\$PATH\"' >> ~/.zshrc" ;; esac
+case ":$PATH:" in *":$BIN:"*) ;; *) echo "    Add $BIN to your PATH to use it, in your shell startup file: export PATH=\"$BIN:\$PATH\"" ;; esac
 
 # 5. App launcher
 if [ "$OS" = Darwin ]; then
