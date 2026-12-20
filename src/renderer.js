@@ -58,8 +58,17 @@ function render(threads) {
   }
 }
 
+const bubble = document.getElementById('bubble');
+bubble.onclick = () => api.expand();
+
+function renderBubble(threads) {
+  bubble.textContent = threads.filter(t => t.state !== 'done').length;
+  bubble.classList.toggle('alert', threads.some(t => t.rungAt && t.state !== 'done'));
+}
+
 let last = [];
-api.onThreads(threads => { last = threads; render(threads); });
+api.onThreads(threads => { last = threads; render(threads); renderBubble(threads); });
+api.onMode(mode => document.body.classList.toggle('bubble', mode === 'bubble'));
 api.onCapture(() => { capture.focus(); capture.select(); });
 setInterval(() => render(last), 30_000);
 

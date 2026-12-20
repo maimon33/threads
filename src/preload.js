@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld('threads', {
   remove: id => ipcRenderer.send('remove', id),
   move: (id, dir) => ipcRenderer.send('move', id, dir),
   hide: () => ipcRenderer.send('hide'),
+  expand: () => ipcRenderer.send('expand'),
+  onMode: fn => ipcRenderer.on('mode', (_, mode) => fn(mode)),
   onThreads: fn => ipcRenderer.on('threads', (_, list) => fn(list)),
   onCapture: fn => ipcRenderer.on('capture', fn),
 });

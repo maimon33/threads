@@ -7,7 +7,8 @@ const HOTKEY = 'CommandOrControl+Shift+Space';
 const dataFile = () => path.join(app.getPath('userData'), 'threads.json');
 
 let threads = [];
-let win, tray;
+let win, tray, stripBounds;
+const BUBBLE = 44;
 
 function load() {
   try { threads = JSON.parse(fs.readFileSync(dataFile(), 'utf8')); } catch { threads = []; }
@@ -36,13 +37,27 @@ function updateTray() {
     ...(top.length ? top : [{ label: 'No open threads', enabled: false }]),
     { type: 'separator' },
     { label: 'Quick capture', accelerator: HOTKEY, click: () => showWin(true) },
-    { label: win?.isVisible() ? 'Hide strip' : 'Show strip', click: () => (win.isVisible() ? win.hide() : showWin()) },
+    { label: stripBounds ? 'Show strip' : 'Collapse to bubble', click: () => (stripBounds ? showWin() : collapse()) },
     { type: 'separator' },
     { label: 'Quit', role: 'quit' },
   ]));
 }
 
+function collapse() {
+  if (stripBounds) return;
+  stripBounds = win.getBounds();
+  win.setResizable(false);
+  win.setBounds({ x: stripBounds.x + stripBounds.width - BUBBLE, y: stripBounds.y, width: BUBBLE, height: BUBBLE });
+  win.webContents.send('mode', 'bubble');
+  updateTray();
+}
+
 function showWin(capture = false) {
+  if (!stripBounds) stripBounds = win.getBounds();
+  win.setResizable(true);
+  win.setBounds(stripBounds);
+  stripBounds = null;
+  win.webContents.send('mode', 'strip');
   win.show();
   win.focus();
   if (capture) win.webContents.send('capture');
@@ -54,7 +69,7 @@ function createWindow() {
   win = new BrowserWindow({
     width: 340, height: 460,
     x: workArea.x + workArea.width - 360, y: workArea.y + 20,
-    frame: false, alwaysOnTop: true, resizable: true, skipTaskbar: true,
+    frame: false, transparent: true, alwaysOnTop: true, closable: false, resizable: true, skipTaskbar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
   win.setVisibleOnAllWorkspaces(true);
@@ -89,10 +104,10 @@ ipcMain.on('move', (_, id, dir) => {
   [threads[i], threads[j]] = [threads[j], threads[i]];
   changed();
 });
-ipcMain.on('hide', () => { win.hide(); updateTray(); });
+ipcMain.on('hide', collapse);
+ipcMain.on('expand', () => showWin());
 
 app.whenReady().then(() => {
-  if (process.platform === 'darwin') app.dock.hide();
   load();
   const icon = nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'trayTemplate.png'));
   icon.setTemplateImage(true);
@@ -104,5 +119,6 @@ app.whenReady().then(() => {
   ring();
 });
 
+app.on('activate', () => showWin());
 app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', e => e.preventDefault());

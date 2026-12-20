@@ -31,11 +31,18 @@
   button.on { color: var(--bg); background: var(--fg); }
   .note { width: 100%; margin-top: 5px; padding: 4px 6px; font: inherit; border-radius: 5px;
     border: 1px solid var(--parked); background: transparent; color: var(--fg); }
+  #bubble { display: none; }
+  body.bubble { background: transparent; overflow: hidden; }
+  body.bubble > :not(#bubble) { display: none; }
+  body.bubble #bubble { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+    background: var(--running); color: #000; font-weight: 700; cursor: pointer; border: 2px solid var(--bg); }
+  body.bubble #bubble.alert { background: var(--alert); color: #fff; }
   .empty { color: var(--dim); padding: 20px 12px; text-align: center; }
 </style>
 </head>
 <body>
-  <header><h1>THREADS</h1><button id="hide" title="Hide (tray keeps running)">—</button></header>
+  <div id="bubble" title="Threads: click to open"></div>
+  <header><h1>THREADS</h1><button id="hide" title="Collapse to bubble">—</button></header>
   <input id="capture" placeholder="What's in flight?   #pid 123  #idle 10" autofocus>
   <ul id="list"></ul>
   <script src="renderer.js"></script>
