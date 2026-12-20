@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('threads', {
   onOfferLogin: fn => ipcRenderer.on('offer-login', fn),
   answerLogin: yes => ipcRenderer.send('login-offer', yes),
   pinTab: () => ipcRenderer.send('pin-tab'),
+  rename: (id, title) => ipcRenderer.send('rename', id, title),
   hide: () => ipcRenderer.send('hide'),
   expand: () => ipcRenderer.send('expand'),
   onMode: fn => ipcRenderer.on('mode', (_, mode) => fn(mode)),

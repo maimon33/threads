@@ -205,6 +205,7 @@ ipcMain.on('move', (_, id, dir) => {
 ipcMain.on('hide', collapse);
 ipcMain.on('expand', () => showWin());
 ipcMain.on('pin-tab', pinTerminalTab);
+ipcMain.on('rename', (_, id, title) => update(id, t => { t.title = title; }));
 ipcMain.on('recording', (_, on) => { if (on) globalShortcut.unregisterAll(); else setHotkey(hotkey); });
 ipcMain.on('set-hotkey', (_, k) => setHotkey(k, true));
 ipcMain.on('login-offer', (_, yes) => { if (yes) loginItem.setEnabled(true); settings.loginOffered = true; saveSettings(); updateTray(); });

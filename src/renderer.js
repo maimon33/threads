@@ -24,16 +24,45 @@ function askNote(li, t) {
   input.focus();
 }
 
+const expanded = new Set();
+let editing = false, clickTimer;
+
+function rename(t, titleEl) {
+  editing = true;
+  const input = el('input', { className: 'rename', value: t.title });
+  const done = save => {
+    if (!editing) return;
+    editing = false;
+    if (save && input.value.trim() && input.value.trim() !== t.title) api.rename(t.id, input.value.trim());
+    else render(last);
+  };
+  input.onkeydown = e => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); };
+  input.onblur = () => done(true);
+  titleEl.replaceWith(input);
+  input.focus();
+  input.select();
+}
+
 function render(threads) {
+  if (editing) return;
   list.replaceChildren();
   if (!threads.length) list.append(el('li', { className: 'empty', textContent: 'Nothing in flight. Use the capture shortcut anywhere.' }));
   for (const t of threads) {
     const li = el('li', { className: `${t.state}${t.rungAt ? ' alert' : ''}` });
     const dot = el('span', { className: 'dot' });
     dot.style.background = t.rungAt && t.level ? `var(--lvl-${t.level})` : `var(--${t.state})`;
-    const title = el('span', { className: 'title', textContent: (t.rungAt ? '🔔 ' : '') + t.title, title: 'Click: I touched this (resets idle timer)' });
-    title.onclick = () => api.touch(t.id);
+    const title = el('span', { className: 'title', textContent: (t.rungAt ? '🔔 ' : '') + t.title, title: 'Click: show options · Double-click: rename' });
+    title.onclick = () => {
+      clearTimeout(clickTimer);
+      clickTimer = setTimeout(() => {
+        expanded.has(t.id) ? expanded.delete(t.id) : expanded.add(t.id);
+        api.touch(t.id);
+      }, 250);
+    };
+    title.ondblclick = () => { clearTimeout(clickTimer); rename(t, title); };
     li.append(el('div', { className: 'row' }, dot, title));
+    list.append(li);
+    if (!expanded.has(t.id)) continue;
 
     const meta = [t.state, `touched ${ago(Date.now() - t.touchedAt)}`];
     if (t.pid) meta.push(`watching pid ${t.pid}`);
@@ -63,7 +92,9 @@ function render(threads) {
     del.onclick = () => api.remove(t.id);
     const link = el('button', { textContent: '📎', title: 'Link to the app you were last in' });
     link.onclick = () => api.link(t.id);
-    actions.append(up, down, link, del);
+    const ren = el('button', { textContent: '✎', title: 'Rename' });
+    ren.onclick = () => rename(t, title);
+    actions.append(ren, up, down, link, del);
     const target = t.focus?.tab ? 'tab' : t.focus?.tty ? `${(t.focus.app || {}).name || 'terminal'} tab` : (t.focus?.app || t.app)?.name;
     if (target) {
       const jump = el('button', { textContent: `↗ ${target}`, title: 'Jump back to it' });
@@ -71,7 +102,6 @@ function render(threads) {
       actions.prepend(jump);
     }
     li.append(actions);
-    list.append(li);
   }
 }
 
