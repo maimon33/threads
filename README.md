@@ -4,7 +4,8 @@ Always-visible working memory for your desktop. See [docs/SPEC.md](docs/SPEC.md)
 
 ```bash
 npm install
-npm start
+npm start      # tied to the terminal
+npm run app    # detached: keeps running after the terminal closes
 ```
 
 - `Cmd/Ctrl+Shift+Space` anywhere: quick capture. Enter saves, Esc collapses the strip into a small always-on-top bubble (click it to reopen).

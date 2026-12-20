@@ -5,6 +5,7 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
+    "app": "open -n node_modules/electron/dist/Electron.app --args \"$PWD\"",
     "test": "node --test"
   },
   "devDependencies": {
