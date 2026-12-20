@@ -77,7 +77,46 @@ function renderBubble(threads) {
 let last = [];
 api.onThreads(threads => { last = threads; render(threads); renderBubble(threads); });
 api.onMode(mode => document.body.classList.toggle('bubble', mode === 'bubble'));
-api.onHotkey(k => { capture.placeholder = `What's in flight?  (${k || 'no shortcut'})  #pid 123`; });
+const hotkeyBtn = document.getElementById('hotkey');
+const isMac = navigator.platform.startsWith('Mac');
+const pretty = k => !k ? 'no shortcut' : !isMac ? k.replace('CommandOrControl', 'Ctrl') :
+  k.replace(/CommandOrControl\+|Command\+/, '⌘').replace('Control+', '⌃').replace('Alt+', '⌥').replace('Shift+', '⇧');
+let currentHotkey = null, recording = false;
+
+api.onHotkey(k => {
+  currentHotkey = k;
+  hotkeyBtn.textContent = `⌨ ${pretty(k)}`;
+  capture.placeholder = `What's in flight?  (${pretty(k)})  #pid 123`;
+});
+
+const KEYS = { Space: 'Space', Enter: 'Return', Tab: 'Tab', Backspace: 'Backspace', ArrowUp: 'Up', ArrowDown: 'Down',
+  ArrowLeft: 'Left', ArrowRight: 'Right', Period: '.', Comma: ',', Slash: '/', Semicolon: ';', Quote: "'",
+  BracketLeft: '[', BracketRight: ']', Backslash: '\\', Minus: '-', Equal: '=', Backquote: '`' };
+
+function toAccelerator(e) {
+  const key = KEYS[e.code] || e.code.match(/^(?:Key|Digit)(.)$/)?.[1] || e.code.match(/^F\d{1,2}$/)?.[0];
+  if (!key) return null;
+  const mods = [e.metaKey && (isMac ? 'Command' : 'Super'), e.ctrlKey && 'Control', e.altKey && 'Alt', e.shiftKey && 'Shift'].filter(Boolean);
+  if (!mods.length && !/^F\d/.test(key)) return null;
+  return [...mods, key].join('+');
+}
+
+hotkeyBtn.onclick = () => {
+  recording = true;
+  api.recordHotkey(true);
+  hotkeyBtn.textContent = 'Press keys…';
+};
+
+window.addEventListener('keydown', e => {
+  if (!recording) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const acc = e.key === 'Escape' ? null : toAccelerator(e);
+  if (e.key !== 'Escape' && !acc) return;
+  recording = false;
+  if (acc) api.setHotkey(acc); else api.recordHotkey(false);
+  hotkeyBtn.textContent = `⌨ ${pretty(acc || currentHotkey)}`;
+}, true);
 api.onCapture(() => { capture.focus(); capture.select(); });
 setInterval(() => render(last), 30_000);
 

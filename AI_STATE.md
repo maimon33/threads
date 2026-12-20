@@ -32,3 +32,4 @@
 - Capture shortcut chosen from tray menu, falls back if registration fails, saved in `<userData>/settings.json`.
 - `app.focus({steal:true})` on show: without it the strip appeared but keystrokes went to the previous app.
 - Threads store `app {name,bundle,window}`; last external app polled every 2s. macOS only.
+- Shortcut is recordable from the strip's ⌨ button (renderer maps KeyboardEvent → Electron accelerator); global shortcuts are unregistered while recording.

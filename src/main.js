@@ -40,7 +40,7 @@ function updateTray() {
     ...(top.length ? top : [{ label: 'No open threads', enabled: false }]),
     { type: 'separator' },
     { label: 'Quick capture', accelerator: hotkey, click: () => showWin(true) },
-    { label: 'Capture shortcut', submenu: HOTKEYS.map(k => ({ label: k, type: 'radio', checked: k === hotkey, click: () => setHotkey(k, true) })) },
+    { label: 'Capture shortcut', submenu: [...new Set([...HOTKEYS, hotkey].filter(Boolean))].map(k => ({ label: k, type: 'radio', checked: k === hotkey, click: () => setHotkey(k, true) })) },
     { label: stripBounds ? 'Show strip' : 'Collapse to bubble', click: () => (stripBounds ? showWin() : collapse()) },
     { type: 'separator' },
     { label: 'Quit', role: 'quit' },
@@ -58,10 +58,10 @@ function collapse() {
 
 function setHotkey(preferred, explicit = false) {
   globalShortcut.unregisterAll();
-  const order = [preferred, ...HOTKEYS.filter(k => k !== preferred)];
-  hotkey = order.find(k => globalShortcut.register(k, onHotkey));
+  const order = [preferred, ...(explicit && hotkey ? [hotkey] : HOTKEYS.filter(k => k !== preferred))];
+  hotkey = order.find(k => { try { return globalShortcut.register(k, onHotkey); } catch { return false; } });
   if (hotkey !== preferred) {
-    new Notification({ title: 'Threads', body: `${preferred} is taken by another app. Using ${hotkey || 'no shortcut'} instead.` }).show();
+    new Notification({ title: 'Threads', body: `${preferred} is taken by another app or not allowed. Using ${hotkey || 'no shortcut'} instead.` }).show();
   }
   if (explicit || hotkey !== preferred) fs.writeFileSync(settingsFile(), JSON.stringify({ hotkey }));
   win?.webContents.send('hotkey', hotkey);
@@ -142,6 +142,8 @@ ipcMain.on('move', (_, id, dir) => {
 });
 ipcMain.on('hide', collapse);
 ipcMain.on('expand', () => showWin());
+ipcMain.on('recording', (_, on) => { if (on) globalShortcut.unregisterAll(); else setHotkey(hotkey); });
+ipcMain.on('set-hotkey', (_, k) => setHotkey(k, true));
 
 app.whenReady().then(() => {
   load();

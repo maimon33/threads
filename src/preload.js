@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('threads', {
   link: id => ipcRenderer.send('link', id),
   jump: id => ipcRenderer.send('jump', id),
   onHotkey: fn => ipcRenderer.on('hotkey', (_, k) => fn(k)),
+  recordHotkey: on => ipcRenderer.send('recording', on),
+  setHotkey: k => ipcRenderer.send('set-hotkey', k),
   hide: () => ipcRenderer.send('hide'),
   expand: () => ipcRenderer.send('expand'),
   onMode: fn => ipcRenderer.on('mode', (_, mode) => fn(mode)),
