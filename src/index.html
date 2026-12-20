@@ -41,12 +41,15 @@
   .event { font-size: 11px; margin: 3px 0 0 14px; }
   .event button { border: 0; padding: 0 2px; }
   .lvl-info { color: var(--lvl-info); } .event.lvl-changed { color: var(--lvl-changed); } .event.lvl-done { color: var(--lvl-done); } .event.lvl-failed { color: var(--lvl-failed); } .event.lvl-needs-you { color: var(--lvl-needs-you); }
+  #offer { margin: 0 12px 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+  #offer .hint { color: var(--dim); font-size: 11px; margin-top: 4px; }
   .empty { color: var(--dim); padding: 20px 12px; text-align: center; }
 </style>
 </head>
 <body>
   <div id="bubble" title="Threads: click to open"></div>
   <header><h1>THREADS</h1><button id="hotkey" title="Click, then press the shortcut you want (Esc cancels)"></button><button id="hide" title="Collapse to bubble">—</button></header>
+  <div id="offer" hidden>Start Threads when you log in? <button id="offer-yes">Yes</button> <button id="offer-no">No thanks</button><div class="hint">You can change this any time from the menu bar icon.</div></div>
   <input id="capture" placeholder="What's in flight?   #pid 123  #idle 10" autofocus>
   <ul id="list"></ul>
   <script src="renderer.js"></script>

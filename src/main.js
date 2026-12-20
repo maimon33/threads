@@ -8,6 +8,7 @@ const { frontApp, openApp } = require('./frontApp');
 const { applyEvent } = require('./events');
 const { startServer } = require('./server');
 const { writeConnection } = require('./connection');
+const loginItem = require('./loginItem');
 
 const HOTKEYS = ['CommandOrControl+Shift+Space', 'Control+Alt+Space', 'CommandOrControl+Shift+.', 'Alt+Shift+T'];
 const dataFile = () => path.join(app.getPath('userData'), 'threads.json');
@@ -76,6 +77,7 @@ function updateTray() {
     { label: 'Capture shortcut', submenu: [...new Set([...HOTKEYS, hotkey].filter(Boolean))].map(k => ({ label: k, type: 'radio', checked: k === hotkey, click: () => setHotkey(k, true) })) },
     { label: 'Quiet hours', submenu: QUIET.map(q => ({ label: q ? `${q.start}–${q.end}` : 'Off', type: 'radio',
       checked: JSON.stringify(q) === JSON.stringify(settings.quietHours || null), click: () => { settings.quietHours = q; saveSettings(); } })) },
+    { label: 'Start at login', type: 'checkbox', checked: loginItem.isEnabled(), click: m => { loginItem.setEnabled(m.checked); settings.loginOffered = true; saveSettings(); } },
     { label: 'Copy browser pairing code', enabled: !!eventServer, click: () => clipboard.writeText(`${eventServer.port}:${settings.token}`) },
     { label: stripBounds ? 'Show strip' : 'Collapse to bubble', click: () => (stripBounds ? showWin() : collapse()) },
     { type: 'separator' },
@@ -139,7 +141,11 @@ function createWindow() {
   });
   win.setVisibleOnAllWorkspaces(true);
   win.loadFile(path.join(__dirname, 'index.html'));
-  win.webContents.on('did-finish-load', () => { win.webContents.send('threads', threads); win.webContents.send('hotkey', hotkey); });
+  win.webContents.on('did-finish-load', () => {
+    win.webContents.send('threads', threads);
+    win.webContents.send('hotkey', hotkey);
+    if (!settings.loginOffered && !loginItem.isEnabled()) win.webContents.send('offer-login');
+  });
 }
 
 function ring() {
@@ -183,6 +189,7 @@ ipcMain.on('hide', collapse);
 ipcMain.on('expand', () => showWin());
 ipcMain.on('recording', (_, on) => { if (on) globalShortcut.unregisterAll(); else setHotkey(hotkey); });
 ipcMain.on('set-hotkey', (_, k) => setHotkey(k, true));
+ipcMain.on('login-offer', (_, yes) => { if (yes) loginItem.setEnabled(true); settings.loginOffered = true; saveSettings(); updateTray(); });
 
 app.whenReady().then(() => {
   load();

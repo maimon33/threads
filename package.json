@@ -13,5 +13,6 @@
   },
   "bin": {
     "threads": "cli/threads.js"
-  }
+  },
+  "license": "MIT"
 }

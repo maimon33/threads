@@ -44,4 +44,8 @@
 - Terminal CLI + shell hooks + Claude Code hook + browser extension report to the app's local API.
 - Thread fields added: `key`, `source`, `events[]`, `level`, `focus`, `mute[]`. Settings now hold `token` and `quietHours`.
 - Extension not yet tested in a real browser (Chrome stable can't load extensions from automation).
-- Open: license for open-sourcing; login-at-startup.
+- License: MIT.
+
+### 2026-12-20 — MIT license, opt-in start at login
+- `src/loginItem.js`: packaged/Windows use Electron login items; a dev checkout on macOS/Linux writes a LaunchAgent / autostart .desktop only when the user opts in.
+- The strip offers it once (`settings.loginOffered`); the tray has a checkbox. Off by default.

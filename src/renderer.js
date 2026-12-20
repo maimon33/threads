@@ -134,3 +134,9 @@ capture.onkeydown = e => {
   if (e.key === 'Escape') api.hide();
 };
 document.getElementById('hide').onclick = () => api.hide();
+
+const offer = document.getElementById('offer');
+api.onOfferLogin(() => { offer.hidden = false; });
+for (const [id, yes] of [['offer-yes', true], ['offer-no', false]]) {
+  document.getElementById(id).onclick = () => { api.answerLogin(yes); offer.hidden = true; };
+}
