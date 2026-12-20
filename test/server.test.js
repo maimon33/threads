@@ -71,4 +71,7 @@ test('install-claude-hooks keeps existing hooks and is idempotent', async () => 
   assert.strictEqual(s.hooks.Stop[0].hooks[0].command, 'mine');
   assert.strictEqual(s.hooks.SessionStart.length, 1);
   assert.ok(fs.existsSync(`${file}.threads-backup`));
+  await new Promise(res => execFile(process.execPath, [cli, 'uninstall-claude-hooks'], { env: { ...process.env, HOME: home } }, res));
+  const after = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepStrictEqual(after.hooks, { Stop: [{ hooks: [{ type: 'command', command: 'mine' }] }] });
 });

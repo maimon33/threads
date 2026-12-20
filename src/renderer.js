@@ -2,6 +2,12 @@ const api = window.threads;
 const list = document.getElementById('list');
 const capture = document.getElementById('capture');
 const STATES = ['running', 'waiting', 'parked', 'done'];
+const STATE_TIPS = {
+  running: "I'm working on this now",
+  waiting: 'Blocked on someone or something',
+  parked: 'Set aside, with a "where was I?" note',
+  done: 'Finished',
+};
 
 const ago = ms => {
   const m = Math.round(ms / 60000);
@@ -80,24 +86,24 @@ function render(threads) {
 
     const actions = el('div', { className: 'actions' });
     for (const s of STATES) {
-      const b = el('button', { textContent: s, className: s === t.state ? 'on' : '' });
+      const b = el('button', { textContent: s, className: s === t.state ? 'on' : '', title: STATE_TIPS[s] });
       b.onclick = () => (s === 'parked' ? askNote(li, t) : api.setState(t.id, s));
       actions.append(b);
     }
-    const up = el('button', { textContent: '↑', title: 'Higher priority' });
+    const up = el('button', { textContent: '↑', title: 'Move up: higher priority' });
     up.onclick = () => api.move(t.id, -1);
-    const down = el('button', { textContent: '↓', title: 'Lower priority' });
+    const down = el('button', { textContent: '↓', title: 'Move down: lower priority' });
     down.onclick = () => api.move(t.id, 1);
-    const del = el('button', { textContent: '✕', title: 'Delete' });
+    const del = el('button', { textContent: '✕', title: 'Delete this thread' });
     del.onclick = () => api.remove(t.id);
     const link = el('button', { textContent: '📎', title: 'Link to the app you were last in' });
     link.onclick = () => api.link(t.id);
-    const ren = el('button', { textContent: '✎', title: 'Rename' });
+    const ren = el('button', { textContent: '✎', title: 'Rename this thread' });
     ren.onclick = () => rename(t, title);
     actions.append(ren, up, down, link, del);
     const target = t.focus?.tab ? 'tab' : t.focus?.tty ? `${(t.focus.app || {}).name || 'terminal'} tab` : (t.focus?.app || t.app)?.name;
     if (target) {
-      const jump = el('button', { textContent: `↗ ${target}`, title: 'Jump back to it' });
+      const jump = el('button', { textContent: `↗ ${target}`, title: 'Go back to the tab or app this thread is linked to' });
       jump.onclick = () => api.jump(t.id);
       actions.prepend(jump);
     }

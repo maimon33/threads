@@ -22,6 +22,7 @@ const HELP = `threads — send terminal activity to the Threads app
   threads shell-init zsh|bash               print the shell hook; add  eval "$(threads shell-init zsh)"  to ~/.zshrc
   threads claude-hook                       Claude Code hook (reads hook JSON on stdin): pins the session's tab, rings when it needs you or finishes
   threads install-claude-hooks              add claude-hook to ~/.claude/settings.json (keeps your other hooks, makes a backup)
+  threads uninstall-claude-hooks            remove those hooks again
   threads pair                              print the browser extension pairing code
   threads detectors                         list terminal detectors
 `;
@@ -243,8 +244,23 @@ function installClaudeHooks() {
   console.log(`Added Threads hooks for ${Object.keys(CLAUDE_EVENTS).join(', ')} to ${file}. New Claude Code sessions will pin their tab.`);
 }
 
+function uninstallClaudeHooks() {
+  const file = path.join(os.homedir(), '.claude', 'settings.json');
+  if (!fs.existsSync(file)) return;
+  const settings = JSON.parse(fs.readFileSync(file, 'utf8'));
+  for (const [name, groups] of Object.entries(settings.hooks || {})) {
+    const kept = groups
+      .map(g => ({ ...g, hooks: (g.hooks || []).filter(h => !(h.command?.includes('threads.js') && h.command.includes('claude-hook'))) }))
+      .filter(g => g.hooks.length);
+    if (kept.length) settings.hooks[name] = kept; else delete settings.hooks[name];
+  }
+  fs.writeFileSync(file, JSON.stringify(settings, null, 2) + '\n');
+  console.log(`Removed Threads hooks from ${file}.`);
+}
+
 const commands = {
   watch, event, pin,
+  'uninstall-claude-hooks': uninstallClaudeHooks,
   'claude-hook': claudeHook,
   'install-claude-hooks': installClaudeHooks,
   'shell-init': shellInit,
