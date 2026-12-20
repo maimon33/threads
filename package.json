@@ -1,0 +1,13 @@
+{
+  "name": "threads",
+  "version": "0.1.0",
+  "description": "Always-visible working memory: track running, waiting and parked threads, with a bell.",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0"
+  }
+}
