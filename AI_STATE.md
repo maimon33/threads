@@ -18,6 +18,7 @@
 - `cli/threads.js` → `threads` CLI: watch (via `script` for a real TTY), event, pin, shell-init, pair
 - `cli/detectors/*.js` → terminal detector plugins; `cli/runner.js` feeds them
 - `extension/` → Chrome MV3 extension; `detectors/` (background) and `content/detectors/` (in-page) plugins
+- `src/terminalTabs.js` → macOS AppleScript for iTerm2/Terminal: read the front tab's TTY, focus a tab by TTY
 - `assets/trayTemplate*.png` → generated monochrome tray icon
 
 ## Conventions
@@ -49,3 +50,8 @@
 ### 2026-12-20 — MIT license, opt-in start at login
 - `src/loginItem.js`: packaged/Windows use Electron login items; a dev checkout on macOS/Linux writes a LaunchAgent / autostart .desktop only when the user opts in.
 - The strip offers it once (`settings.loginOffered`); the tray has a checkbox. Off by default.
+
+### 2026-12-20 — One-click tab pinning, Claude Code auto-pin
+- `threads claude-hook` (+ `install-claude-hooks`, installed in Assi's ~/.claude/settings.json next to their own iTerm2 `cc-status` hook). Thread key `shell:<tty>` found via the ancestor process, so the shell hook and Claude share one thread per tab.
+- Strip 📌 button / tray item pins the last-front iTerm2/Terminal tab; jump focuses that tab by TTY.
+- Shortcut not firing in Claude: undiagnosed. Each fire is now logged to `<userData>/hotkey.log` with the front app.

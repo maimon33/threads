@@ -9,6 +9,7 @@ const { applyEvent } = require('./events');
 const { startServer } = require('./server');
 const { writeConnection } = require('./connection');
 const loginItem = require('./loginItem');
+const { terminalFor, frontTab, focusTab } = require('./terminalTabs');
 
 const HOTKEYS = ['CommandOrControl+Shift+Space', 'Control+Alt+Space', 'CommandOrControl+Shift+.', 'Alt+Shift+T'];
 const dataFile = () => path.join(app.getPath('userData'), 'threads.json');
@@ -27,7 +28,9 @@ function playSound(level) {
   else shell.beep();
 }
 
-function jump(t) {
+async function jump(t) {
+  const app = t.focus?.app || t.app;
+  if (t.focus?.tty && await focusTab(app?.name, t.focus.tty)) return;
   if (t.focus?.tab && eventServer) {
     eventServer.sendCommand('extension', { type: 'focus-tab', tabId: t.focus.tab.tabId, windowId: t.focus.tab.windowId });
   } else if (t.focus?.app || t.app) openApp(t.focus?.app || t.app);
@@ -74,6 +77,7 @@ function updateTray() {
     ...(top.length ? top : [{ label: 'No open threads', enabled: false }]),
     { type: 'separator' },
     { label: 'Quick capture', accelerator: hotkey, click: () => showWin(true) },
+    { label: 'Pin current terminal tab', click: pinTerminalTab },
     { label: 'Capture shortcut', submenu: [...new Set([...HOTKEYS, hotkey].filter(Boolean))].map(k => ({ label: k, type: 'radio', checked: k === hotkey, click: () => setHotkey(k, true) })) },
     { label: 'Quiet hours', submenu: QUIET.map(q => ({ label: q ? `${q.start}–${q.end}` : 'Off', type: 'radio',
       checked: JSON.stringify(q) === JSON.stringify(settings.quietHours || null), click: () => { settings.quietHours = q; saveSettings(); } })) },
@@ -107,9 +111,22 @@ function setHotkey(preferred, explicit = false) {
 }
 
 async function onHotkey() {
-  const a = await frontApp();
+  const a = await frontApp(false);
+  fs.appendFileSync(path.join(app.getPath('userData'), 'hotkey.log'), `${new Date().toISOString()} fired in ${a?.name}\n`);
   captureApp = a && !SELF.includes(a.name) ? a : lastApp;
   showWin(true);
+}
+
+async function pinTerminalTab() {
+  const a = lastApp;
+  if (!terminalFor(a?.name)) {
+    return new Notification({ title: 'Threads', body: 'Click into an iTerm2 or Terminal tab first, then pin it.' }).show();
+  }
+  const tab = await frontTab(a.name);
+  if (tab.error) return new Notification({ title: 'Threads could not read the tab', body: tab.error.slice(0, 200) }).show();
+  onEvent({ key: `shell:${tab.tty}`, title: tab.title || `${a.name} ${tab.tty}`, source: 'shell', kind: 'pin', level: 'info',
+    message: `pinned ${tab.tty}`, create: true, focus: { app: { name: a.name, bundle: a.bundle }, tty: tab.tty } });
+  showWin();
 }
 
 async function trackFrontApp() {
@@ -187,6 +204,7 @@ ipcMain.on('move', (_, id, dir) => {
 });
 ipcMain.on('hide', collapse);
 ipcMain.on('expand', () => showWin());
+ipcMain.on('pin-tab', pinTerminalTab);
 ipcMain.on('recording', (_, on) => { if (on) globalShortcut.unregisterAll(); else setHotkey(hotkey); });
 ipcMain.on('set-hotkey', (_, k) => setHotkey(k, true));
 ipcMain.on('login-offer', (_, yes) => { if (yes) loginItem.setEnabled(true); settings.loginOffered = true; saveSettings(); updateTray(); });

@@ -42,18 +42,17 @@ eval "$(node /path/to/threads/cli/threads.js shell-init zsh)"
 
 Then, in any terminal tab you care about, run `threads pin "api server"`. From then on, every command in that tab that runs 10s or more rings with its exit code and duration. Change the limit with `THREADS_MIN_SECONDS`. The hook also defines a `threads` shell function, so you don't need it on your PATH.
 
+### Pin a terminal tab in one click
+
+Click into an iTerm2 or Terminal tab, then click **📌 tab** in the strip, or **Pin current terminal tab** in the menu bar. Threads reads that tab's TTY, so the shell hook's events land on it, and **↗ iTerm tab** jumps back to that exact tab. macOS asks once for permission to let Threads control the terminal.
+
 ### Claude Code and other agents
 
-`threads event` sends one event. To ring when Claude Code waits for you or finishes, add this to `~/.claude/settings.json` (merge it into any `hooks` you already have):
-
-```json
-{
-  "hooks": {
-    "Notification": [{ "hooks": [{ "type": "command", "command": "node /path/to/threads/cli/threads.js event --stdin --create --source agent --kind agent --level needs-you --key \"claude:$CLAUDE_PROJECT_DIR\" --title \"Claude Code: $(basename $CLAUDE_PROJECT_DIR)\"" }] }],
-    "Stop": [{ "hooks": [{ "type": "command", "command": "node /path/to/threads/cli/threads.js event --create --source agent --kind agent --level done --message 'finished' --key \"claude:$CLAUDE_PROJECT_DIR\" --title \"Claude Code: $(basename $CLAUDE_PROJECT_DIR)\"" }] }]
-  }
-}
+```bash
+threads install-claude-hooks
 ```
+
+This adds `threads claude-hook` to `~/.claude/settings.json` for SessionStart, Notification, Stop and SessionEnd. It keeps your existing hooks and saves a backup next to the file. Each new Claude Code session then pins its terminal tab on its own (it finds the TTY through the process tree; Claude desktop sessions are keyed by session id instead). The tab rings **needs-you** when Claude asks for permission or input, and **done** when Claude finishes a turn.
 
 Any script can do the same: `threads event --key mything --level failed --message "backup failed" --create`.
 

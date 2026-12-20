@@ -16,7 +16,7 @@ async function frontApp(withWindow = true) {
 }
 
 function openApp(link) {
-  execFile('open', link.bundle ? [link.bundle] : ['-a', link.name]);
+  execFile('open', link.bundle ? [link.bundle] : link.bundleId ? ['-b', link.bundleId] : ['-a', link.name]);
 }
 
 module.exports = { frontApp, openApp };

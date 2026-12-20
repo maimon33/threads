@@ -20,10 +20,13 @@ const HELP = `threads — send terminal activity to the Threads app
   threads pin [title]                       pin this terminal tab; with the shell hook, long commands here ring
   threads event --key K --level L [--title T] [--message M] [--kind K] [--create] [--exit CODE --duration SEC] [--stdin]
   threads shell-init zsh|bash               print the shell hook; add  eval "$(threads shell-init zsh)"  to ~/.zshrc
+  threads claude-hook                       Claude Code hook (reads hook JSON on stdin): pins the session's tab, rings when it needs you or finishes
+  threads install-claude-hooks              add claude-hook to ~/.claude/settings.json (keeps your other hooks, makes a backup)
   threads pair                              print the browser extension pairing code
   threads detectors                         list terminal detectors
 `;
 
+const BUNDLES = { 'com.anthropic.claudefordesktop': 'Claude', 'com.googlecode.iterm2': 'iTerm', 'com.apple.Terminal': 'Terminal', 'com.microsoft.VSCode': 'Visual Studio Code', 'com.todesktop.230313mzl4w4u92': 'Cursor' };
 const TERMINALS = { Apple_Terminal: 'Terminal', 'iTerm.app': 'iTerm', vscode: 'Visual Studio Code', WezTerm: 'WezTerm', ghostty: 'Ghostty', WarpTerminal: 'Warp', Hyper: 'Hyper', tmux: null };
 
 function parseFlags(args, repeatable = []) {
@@ -57,8 +60,21 @@ async function send(ev) {
 
 const focusApp = () => {
   const name = TERMINALS[process.env.TERM_PROGRAM] ?? process.env.TERM_PROGRAM;
-  return name ? { app: { name } } : undefined;
+  const bundleId = process.env.__CFBundleIdentifier;
+  return name || bundleId ? { app: { name: name || BUNDLES[bundleId] || bundleId.split('.').pop(), bundleId } } : undefined;
 };
+
+// The terminal tab a process runs in, found by walking up its parents (hooks run without a TTY of their own).
+function ancestorTty(pid = process.pid) {
+  for (let i = 0; i < 20 && pid > 1; i++) {
+    try {
+      const [ppid, tty] = execFileSync('ps', ['-o', 'ppid=,tty=', '-p', String(pid)], { encoding: 'utf8' }).trim().split(/\s+/);
+      if (tty && tty !== '??' && tty !== '?') return tty.startsWith('/dev/') ? tty : `/dev/${tty}`;
+      pid = Number(ppid);
+    } catch { return null; }
+  }
+  return null;
+}
 
 function ttyName() {
   try { return execFileSync('tty', { stdio: ['inherit', 'pipe', 'ignore'] }).toString().trim(); } catch { return null; }
@@ -185,8 +201,52 @@ threads() { ${run} "$@"; }`);
   } else { console.error('supported shells: zsh, bash'); process.exit(2); }
 }
 
+const CLAUDE_EVENTS = {
+  SessionStart: { kind: 'pin', level: 'info', message: 'Claude Code session started', create: true },
+  Notification: { kind: 'agent', level: 'needs-you' },
+  Stop: { kind: 'agent', level: 'done', message: 'Claude finished, your turn' },
+  SessionEnd: { kind: 'agent', level: 'info', message: 'session ended' },
+};
+
+async function claudeHook() {
+  let input = {};
+  try { input = JSON.parse(fs.readFileSync(0, 'utf8')); } catch {}
+  const spec = CLAUDE_EVENTS[input.hook_event_name];
+  if (!spec) return;
+  const tty = ancestorTty();
+  const focus = { ...focusApp(), ...(tty && { tty }) };
+  warned = true;
+  await send({
+    key: tty ? `shell:${tty}` : `claude:${input.session_id}`,
+    title: `Claude: ${path.basename(input.cwd || process.cwd())}`,
+    source: 'agent', create: true, focus, ...spec,
+    message: spec.message || input.message || 'Claude needs you',
+  });
+}
+
+function installClaudeHooks() {
+  const file = path.join(os.homedir(), '.claude', 'settings.json');
+  const command = `${JSON.stringify(process.execPath)} ${JSON.stringify(__filename)} claude-hook`;
+  let settings = {};
+  if (fs.existsSync(file)) {
+    settings = JSON.parse(fs.readFileSync(file, 'utf8'));
+    fs.copyFileSync(file, `${file}.threads-backup`);
+  }
+  settings.hooks ||= {};
+  for (const name of Object.keys(CLAUDE_EVENTS)) {
+    const groups = settings.hooks[name] ||= [];
+    const already = groups.some(g => g.hooks?.some(h => h.command?.includes('threads.js') && h.command.includes('claude-hook')));
+    if (!already) groups.push({ hooks: [{ type: 'command', command }] });
+  }
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, JSON.stringify(settings, null, 2) + '\n');
+  console.log(`Added Threads hooks for ${Object.keys(CLAUDE_EVENTS).join(', ')} to ${file}. New Claude Code sessions will pin their tab.`);
+}
+
 const commands = {
   watch, event, pin,
+  'claude-hook': claudeHook,
+  'install-claude-hooks': installClaudeHooks,
   'shell-init': shellInit,
   pair: () => { const c = readConnection(); if (!c) { console.error('Threads app is not running'); process.exit(1); } console.log(`${c.port}:${c.token}`); },
   detectors: () => detectors.forEach(d => console.log(`${d.id.padEnd(10)} ${d.description}`)),

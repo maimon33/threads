@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('threads', {
   setHotkey: k => ipcRenderer.send('set-hotkey', k),
   onOfferLogin: fn => ipcRenderer.on('offer-login', fn),
   answerLogin: yes => ipcRenderer.send('login-offer', yes),
+  pinTab: () => ipcRenderer.send('pin-tab'),
   hide: () => ipcRenderer.send('hide'),
   expand: () => ipcRenderer.send('expand'),
   onMode: fn => ipcRenderer.on('mode', (_, mode) => fn(mode)),

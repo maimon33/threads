@@ -64,7 +64,7 @@ function render(threads) {
     const link = el('button', { textContent: '📎', title: 'Link to the app you were last in' });
     link.onclick = () => api.link(t.id);
     actions.append(up, down, link, del);
-    const target = t.focus?.tab ? 'tab' : (t.focus?.app || t.app)?.name;
+    const target = t.focus?.tab ? 'tab' : t.focus?.tty ? `${(t.focus.app || {}).name || 'terminal'} tab` : (t.focus?.app || t.app)?.name;
     if (target) {
       const jump = el('button', { textContent: `↗ ${target}`, title: 'Jump back to it' });
       jump.onclick = () => api.jump(t.id);
@@ -134,6 +134,7 @@ capture.onkeydown = e => {
   if (e.key === 'Escape') api.hide();
 };
 document.getElementById('hide').onclick = () => api.hide();
+document.getElementById('pin-tab').onclick = () => api.pinTab();
 
 const offer = document.getElementById('offer');
 api.onOfferLogin(() => { offer.hidden = false; });
