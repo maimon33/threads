@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { width: 280px; font: 13px system-ui, sans-serif; margin: 12px; }
+  label { display: block; margin: 8px 0 2px; color: #666; font-size: 11px; }
+  input, textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 4px 6px; }
+  textarea { height: 44px; }
+  button { margin-top: 10px; padding: 5px 10px; }
+  #status { font-size: 11px; color: #666; margin-top: 10px; }
+</style>
+</head>
+<body>
+  <strong id="heading">Pin this tab to Threads</strong>
+  <label>Title</label><input id="title">
+  <label>Ring when this text appears (one per line)</label><textarea id="appear" placeholder="In stock"></textarea>
+  <label>Ring when this text disappears (one per line)</label><textarea id="disappear" placeholder="Processing…"></textarea>
+  <button id="pin">Pin tab</button> <button id="unpin" hidden>Unpin</button>
+  <div id="status"></div>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -10,5 +10,8 @@
   },
   "devDependencies": {
     "electron": "^39.0.0"
+  },
+  "bin": {
+    "threads": "cli/threads.js"
   }
 }

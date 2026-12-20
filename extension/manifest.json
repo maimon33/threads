@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Threads watcher",
+  "version": "0.1.0",
+  "description": "Pin a tab to the Threads app and get a bell when it finishes loading, errors, changes, or needs you.",
+  "permissions": ["tabs", "webNavigation", "webRequest", "storage", "scripting", "downloads", "alarms"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": { "default_popup": "popup.html", "default_title": "Pin this tab to Threads" },
+  "options_page": "options.html"
+}

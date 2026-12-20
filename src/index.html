@@ -37,6 +37,10 @@
   body.bubble #bubble { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%;
     background: var(--running); color: #000; font-weight: 700; cursor: pointer; border: 2px solid var(--bg); }
   body.bubble #bubble.alert { background: var(--alert); color: #fff; }
+  :root { --lvl-info: var(--dim); --lvl-changed: #bf5af2; --lvl-done: #30d158; --lvl-failed: #ff453a; --lvl-needs-you: #ff9f0a; }
+  .event { font-size: 11px; margin: 3px 0 0 14px; }
+  .event button { border: 0; padding: 0 2px; }
+  .lvl-info { color: var(--lvl-info); } .event.lvl-changed { color: var(--lvl-changed); } .event.lvl-done { color: var(--lvl-done); } .event.lvl-failed { color: var(--lvl-failed); } .event.lvl-needs-you { color: var(--lvl-needs-you); }
   .empty { color: var(--dim); padding: 20px 12px; text-align: center; }
 </style>
 </head>

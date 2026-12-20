@@ -30,7 +30,7 @@ function render(threads) {
   for (const t of threads) {
     const li = el('li', { className: `${t.state}${t.rungAt ? ' alert' : ''}` });
     const dot = el('span', { className: 'dot' });
-    dot.style.background = `var(--${t.state})`;
+    dot.style.background = t.rungAt && t.level ? `var(--lvl-${t.level})` : `var(--${t.state})`;
     const title = el('span', { className: 'title', textContent: (t.rungAt ? '🔔 ' : '') + t.title, title: 'Click: I touched this (resets idle timer)' });
     title.onclick = () => api.touch(t.id);
     li.append(el('div', { className: 'row' }, dot, title));
@@ -40,6 +40,14 @@ function render(threads) {
     if (t.app) meta.push(`in ${t.app.name}${t.app.window ? ` — ${t.app.window}` : ''}`);
     if (t.state === 'parked' && t.note) meta.push(`↳ ${t.note}`);
     li.append(el('div', { className: 'meta', textContent: meta.join(' · ') }));
+    const last = t.events?.[0];
+    if (last) {
+      const mute = el('button', { textContent: '🔕', title: `Stop ringing for "${last.kind}" on this thread` });
+      mute.onclick = () => api.mute(t.id, last.kind);
+      const line = el('div', { className: `event lvl-${last.level}`, textContent: `${last.kind}: ${last.message} · ${ago(Date.now() - last.at)} ` });
+      if (last.level !== 'info' && !t.mute?.includes(last.kind)) line.append(mute);
+      li.append(line);
+    }
 
     const actions = el('div', { className: 'actions' });
     for (const s of STATES) {
@@ -56,8 +64,9 @@ function render(threads) {
     const link = el('button', { textContent: '📎', title: 'Link to the app you were last in' });
     link.onclick = () => api.link(t.id);
     actions.append(up, down, link, del);
-    if (t.app) {
-      const jump = el('button', { textContent: `↗ ${t.app.name}`, title: 'Jump back to this app' });
+    const target = t.focus?.tab ? 'tab' : (t.focus?.app || t.app)?.name;
+    if (target) {
+      const jump = el('button', { textContent: `↗ ${target}`, title: 'Jump back to it' });
       jump.onclick = () => api.jump(t.id);
       actions.prepend(jump);
     }

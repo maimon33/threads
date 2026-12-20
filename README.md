@@ -2,6 +2,8 @@
 
 Always-visible working memory for your desktop. See [docs/SPEC.md](docs/SPEC.md).
 
+Watch terminals, browser tabs and agents, and get a bell when they finish, fail or need you: [docs/watchers.md](docs/watchers.md). Adding a watcher is one file: [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ```bash
 npm install
 npm start      # tied to the terminal

@@ -12,6 +12,12 @@
 - `src/main.js` → Electron main: tray, floating always-on-top strip, global hotkey `Cmd/Ctrl+Shift+Space`, JSON persistence, 15s bell loop
 - `src/renderer.js` + `src/index.html` → strip UI; talks to main via `src/preload.js` (`window.threads`)
 - `src/frontApp.js` → macOS front-app detection (`lsappinfo`, window title via System Events if Accessibility granted) and jump-back (`open`)
+- `src/events.js` → event → thread rules: levels, create-on-key, mute per kind, 10s burst grouping, quiet hours. Pure, tested.
+- `src/server.js` → local HTTP API (127.0.0.1:47321+, bearer token) for watchers; long-poll `/v1/commands` for the extension. No Electron imports.
+- `src/connection.js` → `connection.json` {port, token} location shared by app and CLI (`THREADS_HOME` overrides)
+- `cli/threads.js` → `threads` CLI: watch (via `script` for a real TTY), event, pin, shell-init, pair
+- `cli/detectors/*.js` → terminal detector plugins; `cli/runner.js` feeds them
+- `extension/` → Chrome MV3 extension; `detectors/` (background) and `content/detectors/` (in-page) plugins
 - `assets/trayTemplate*.png` → generated monochrome tray icon
 
 ## Conventions
@@ -33,3 +39,9 @@
 - `app.focus({steal:true})` on show: without it the strip appeared but keystrokes went to the previous app.
 - Threads store `app {name,bundle,window}`; last external app polled every 2s. macOS only.
 - Shortcut is recordable from the strip's ⌨ button (renderer maps KeyboardEvent → Electron accelerator); global shortcuts are unregistered while recording.
+
+### 2026-12-20 — Pluggable watchers
+- Terminal CLI + shell hooks + Claude Code hook + browser extension report to the app's local API.
+- Thread fields added: `key`, `source`, `events[]`, `level`, `focus`, `mute[]`. Settings now hold `token` and `quietHours`.
+- Extension not yet tested in a real browser (Chrome stable can't load extensions from automation).
+- Open: license for open-sourcing; login-at-startup.

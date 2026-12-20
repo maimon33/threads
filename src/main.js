@@ -1,8 +1,13 @@
-const { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, Notification, nativeImage, shell, screen } = require('electron');
+const { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, Notification, nativeImage, shell, screen, clipboard } = require('electron');
+const crypto = require('crypto');
+const { execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { newThread, checkBells, needsAttention } = require('./threads');
 const { frontApp, openApp } = require('./frontApp');
+const { applyEvent } = require('./events');
+const { startServer } = require('./server');
+const { writeConnection } = require('./connection');
 
 const HOTKEYS = ['CommandOrControl+Shift+Space', 'Control+Alt+Space', 'CommandOrControl+Shift+.', 'Alt+Shift+T'];
 const dataFile = () => path.join(app.getPath('userData'), 'threads.json');
@@ -10,7 +15,35 @@ const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 const SELF = ['Electron', 'threads', 'Threads'];
 
 let threads = [];
-let win, tray, stripBounds, hotkey, lastApp = null, captureApp = null;
+let win, tray, stripBounds, hotkey, lastApp = null, captureApp = null, settings = {}, eventServer = null;
+const SOUNDS = { changed: 'Pop', done: 'Glass', failed: 'Basso', 'needs-you': 'Ping' };
+const QUIET = [null, { start: '22:00', end: '08:00' }, { start: '20:00', end: '09:00' }];
+
+const saveSettings = () => fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2), { mode: 0o600 });
+
+function playSound(level) {
+  if (process.platform === 'darwin') execFile('afplay', [`/System/Library/Sounds/${SOUNDS[level] || 'Ping'}.aiff`]);
+  else shell.beep();
+}
+
+function jump(t) {
+  if (t.focus?.tab && eventServer) {
+    eventServer.sendCommand('extension', { type: 'focus-tab', tabId: t.focus.tab.tabId, windowId: t.focus.tab.windowId });
+  } else if (t.focus?.app || t.app) openApp(t.focus?.app || t.app);
+}
+
+function onEvent(ev) {
+  const { thread, bell } = applyEvent(threads, ev, settings, Date.now(), newThread);
+  if (!thread) return null;
+  if (bell) {
+    if (!bell.silent) playSound(bell.level);
+    const n = new Notification({ title: `🔔 ${thread.title}`, body: ev.message || ev.kind, silent: true });
+    n.on('click', () => jump(thread));
+    n.show();
+  }
+  changed();
+  return thread;
+}
 const BUBBLE = 44;
 
 function load() {
@@ -41,6 +74,9 @@ function updateTray() {
     { type: 'separator' },
     { label: 'Quick capture', accelerator: hotkey, click: () => showWin(true) },
     { label: 'Capture shortcut', submenu: [...new Set([...HOTKEYS, hotkey].filter(Boolean))].map(k => ({ label: k, type: 'radio', checked: k === hotkey, click: () => setHotkey(k, true) })) },
+    { label: 'Quiet hours', submenu: QUIET.map(q => ({ label: q ? `${q.start}–${q.end}` : 'Off', type: 'radio',
+      checked: JSON.stringify(q) === JSON.stringify(settings.quietHours || null), click: () => { settings.quietHours = q; saveSettings(); } })) },
+    { label: 'Copy browser pairing code', enabled: !!eventServer, click: () => clipboard.writeText(`${eventServer.port}:${settings.token}`) },
     { label: stripBounds ? 'Show strip' : 'Collapse to bubble', click: () => (stripBounds ? showWin() : collapse()) },
     { type: 'separator' },
     { label: 'Quit', role: 'quit' },
@@ -63,7 +99,7 @@ function setHotkey(preferred, explicit = false) {
   if (hotkey !== preferred) {
     new Notification({ title: 'Threads', body: `${preferred} is taken by another app or not allowed. Using ${hotkey || 'no shortcut'} instead.` }).show();
   }
-  if (explicit || hotkey !== preferred) fs.writeFileSync(settingsFile(), JSON.stringify({ hotkey }));
+  if (explicit || hotkey !== preferred) { settings.hotkey = hotkey; saveSettings(); }
   win?.webContents.send('hotkey', hotkey);
   if (tray) updateTray();
 }
@@ -108,8 +144,10 @@ function createWindow() {
 
 function ring() {
   for (const { t, reason } of checkBells(threads)) {
-    shell.beep();
-    new Notification({ title: `🔔 ${t.title}`, body: reason }).show();
+    playSound(reason === 'process finished' ? 'done' : 'needs-you');
+    const n = new Notification({ title: `🔔 ${t.title}`, body: reason, silent: true });
+    n.on('click', () => jump(t));
+    n.show();
     changed();
   }
 }
@@ -130,7 +168,8 @@ ipcMain.on('add', (_, line) => {
   changed();
 });
 ipcMain.on('link', (_, id) => update(id, t => { t.app = lastApp; }));
-ipcMain.on('jump', (_, id) => { const t = threads.find(x => x.id === id); if (t?.app) { openApp(t.app); update(id, () => {}); } });
+ipcMain.on('jump', (_, id) => { const t = threads.find(x => x.id === id); if (t) { jump(t); update(id, () => {}); } });
+ipcMain.on('mute', (_, id, kind) => update(id, t => { t.mute = [...new Set([...(t.mute || []), kind])]; }));
 ipcMain.on('state', (_, id, state, note) => update(id, t => { t.state = state; if (note !== undefined) t.note = note; }));
 ipcMain.on('touch', (_, id) => update(id, () => {}));
 ipcMain.on('remove', (_, id) => { threads = threads.filter(t => t.id !== id); changed(); });
@@ -152,9 +191,14 @@ app.whenReady().then(() => {
   tray = new Tray(icon);
   createWindow();
   updateTray();
-  let saved;
-  try { saved = JSON.parse(fs.readFileSync(settingsFile(), 'utf8')).hotkey; } catch {}
-  setHotkey(saved || HOTKEYS[0]);
+  try { settings = JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch {}
+  if (!settings.token) { settings.token = crypto.randomBytes(24).toString('hex'); saveSettings(); }
+  setHotkey(settings.hotkey || HOTKEYS[0]);
+  startServer({ token: settings.token, onEvent }).then(s => {
+    eventServer = s;
+    writeConnection(app.getPath('userData'), { port: s.port, token: settings.token });
+    updateTray();
+  }, e => new Notification({ title: 'Threads', body: e.message }).show());
   setInterval(trackFrontApp, 2_000);
   setInterval(ring, 15_000);
   ring();
