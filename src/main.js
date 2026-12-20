@@ -2,12 +2,15 @@ const { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, Notification, n
 const fs = require('fs');
 const path = require('path');
 const { newThread, checkBells, needsAttention } = require('./threads');
+const { frontApp, openApp } = require('./frontApp');
 
-const HOTKEY = 'CommandOrControl+Shift+Space';
+const HOTKEYS = ['CommandOrControl+Shift+Space', 'Control+Alt+Space', 'CommandOrControl+Shift+.', 'Alt+Shift+T'];
 const dataFile = () => path.join(app.getPath('userData'), 'threads.json');
+const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
+const SELF = ['Electron', 'threads', 'Threads'];
 
 let threads = [];
-let win, tray, stripBounds;
+let win, tray, stripBounds, hotkey, lastApp = null, captureApp = null;
 const BUBBLE = 44;
 
 function load() {
@@ -36,7 +39,8 @@ function updateTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     ...(top.length ? top : [{ label: 'No open threads', enabled: false }]),
     { type: 'separator' },
-    { label: 'Quick capture', accelerator: HOTKEY, click: () => showWin(true) },
+    { label: 'Quick capture', accelerator: hotkey, click: () => showWin(true) },
+    { label: 'Capture shortcut', submenu: HOTKEYS.map(k => ({ label: k, type: 'radio', checked: k === hotkey, click: () => setHotkey(k, true) })) },
     { label: stripBounds ? 'Show strip' : 'Collapse to bubble', click: () => (stripBounds ? showWin() : collapse()) },
     { type: 'separator' },
     { label: 'Quit', role: 'quit' },
@@ -52,6 +56,30 @@ function collapse() {
   updateTray();
 }
 
+function setHotkey(preferred, explicit = false) {
+  globalShortcut.unregisterAll();
+  const order = [preferred, ...HOTKEYS.filter(k => k !== preferred)];
+  hotkey = order.find(k => globalShortcut.register(k, onHotkey));
+  if (hotkey !== preferred) {
+    new Notification({ title: 'Threads', body: `${preferred} is taken by another app. Using ${hotkey || 'no shortcut'} instead.` }).show();
+  }
+  if (explicit || hotkey !== preferred) fs.writeFileSync(settingsFile(), JSON.stringify({ hotkey }));
+  win?.webContents.send('hotkey', hotkey);
+  if (tray) updateTray();
+}
+
+async function onHotkey() {
+  const a = await frontApp();
+  captureApp = a && !SELF.includes(a.name) ? a : lastApp;
+  showWin(true);
+}
+
+async function trackFrontApp() {
+  if (win?.isFocused()) return;
+  const a = await frontApp(false);
+  if (a && !SELF.includes(a.name)) lastApp = a;
+}
+
 function showWin(capture = false) {
   if (!stripBounds) stripBounds = win.getBounds();
   win.setResizable(true);
@@ -59,6 +87,7 @@ function showWin(capture = false) {
   stripBounds = null;
   win.webContents.send('mode', 'strip');
   win.show();
+  if (process.platform === 'darwin') app.focus({ steal: true });
   win.focus();
   if (capture) win.webContents.send('capture');
   updateTray();
@@ -74,7 +103,7 @@ function createWindow() {
   });
   win.setVisibleOnAllWorkspaces(true);
   win.loadFile(path.join(__dirname, 'index.html'));
-  win.webContents.on('did-finish-load', () => win.webContents.send('threads', threads));
+  win.webContents.on('did-finish-load', () => { win.webContents.send('threads', threads); win.webContents.send('hotkey', hotkey); });
 }
 
 function ring() {
@@ -94,7 +123,14 @@ const update = (id, fn) => {
   changed();
 };
 
-ipcMain.on('add', (_, line) => { if (line.trim()) { threads.unshift(newThread(line)); changed(); } });
+ipcMain.on('add', (_, line) => {
+  if (!line.trim()) return;
+  threads.unshift({ ...newThread(line), app: captureApp || lastApp });
+  captureApp = null;
+  changed();
+});
+ipcMain.on('link', (_, id) => update(id, t => { t.app = lastApp; }));
+ipcMain.on('jump', (_, id) => { const t = threads.find(x => x.id === id); if (t?.app) { openApp(t.app); update(id, () => {}); } });
 ipcMain.on('state', (_, id, state, note) => update(id, t => { t.state = state; if (note !== undefined) t.note = note; }));
 ipcMain.on('touch', (_, id) => update(id, () => {}));
 ipcMain.on('remove', (_, id) => { threads = threads.filter(t => t.id !== id); changed(); });
@@ -114,11 +150,15 @@ app.whenReady().then(() => {
   tray = new Tray(icon);
   createWindow();
   updateTray();
-  globalShortcut.register(HOTKEY, () => showWin(true));
+  let saved;
+  try { saved = JSON.parse(fs.readFileSync(settingsFile(), 'utf8')).hotkey; } catch {}
+  setHotkey(saved || HOTKEYS[0]);
+  setInterval(trackFrontApp, 2_000);
   setInterval(ring, 15_000);
   ring();
 });
 
 app.on('activate', () => showWin());
+app.on('before-quit', () => win?.destroy());
 app.on('will-quit', () => globalShortcut.unregisterAll());
 app.on('window-all-closed', e => e.preventDefault());

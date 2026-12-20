@@ -26,7 +26,7 @@ function askNote(li, t) {
 
 function render(threads) {
   list.replaceChildren();
-  if (!threads.length) list.append(el('li', { className: 'empty', textContent: 'Nothing in flight. Press ⌘⇧Space anywhere to capture.' }));
+  if (!threads.length) list.append(el('li', { className: 'empty', textContent: 'Nothing in flight. Use the capture shortcut anywhere.' }));
   for (const t of threads) {
     const li = el('li', { className: `${t.state}${t.rungAt ? ' alert' : ''}` });
     const dot = el('span', { className: 'dot' });
@@ -37,6 +37,7 @@ function render(threads) {
 
     const meta = [t.state, `touched ${ago(Date.now() - t.touchedAt)}`];
     if (t.pid) meta.push(`watching pid ${t.pid}`);
+    if (t.app) meta.push(`in ${t.app.name}${t.app.window ? ` — ${t.app.window}` : ''}`);
     if (t.state === 'parked' && t.note) meta.push(`↳ ${t.note}`);
     li.append(el('div', { className: 'meta', textContent: meta.join(' · ') }));
 
@@ -52,7 +53,14 @@ function render(threads) {
     down.onclick = () => api.move(t.id, 1);
     const del = el('button', { textContent: '✕', title: 'Delete' });
     del.onclick = () => api.remove(t.id);
-    actions.append(up, down, del);
+    const link = el('button', { textContent: '📎', title: 'Link to the app you were last in' });
+    link.onclick = () => api.link(t.id);
+    actions.append(up, down, link, del);
+    if (t.app) {
+      const jump = el('button', { textContent: `↗ ${t.app.name}`, title: 'Jump back to this app' });
+      jump.onclick = () => api.jump(t.id);
+      actions.prepend(jump);
+    }
     li.append(actions);
     list.append(li);
   }
@@ -69,6 +77,7 @@ function renderBubble(threads) {
 let last = [];
 api.onThreads(threads => { last = threads; render(threads); renderBubble(threads); });
 api.onMode(mode => document.body.classList.toggle('bubble', mode === 'bubble'));
+api.onHotkey(k => { capture.placeholder = `What's in flight?  (${k || 'no shortcut'})  #pid 123`; });
 api.onCapture(() => { capture.focus(); capture.select(); });
 setInterval(() => render(last), 30_000);
 

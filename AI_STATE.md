@@ -11,6 +11,7 @@
 - `src/threads.js` → pure logic: capture parsing (`#pid`, `#url`, `#idle`), bell rules. Unit-tested.
 - `src/main.js` → Electron main: tray, floating always-on-top strip, global hotkey `Cmd/Ctrl+Shift+Space`, JSON persistence, 15s bell loop
 - `src/renderer.js` + `src/index.html` → strip UI; talks to main via `src/preload.js` (`window.threads`)
+- `src/frontApp.js` → macOS front-app detection (`lsappinfo`, window title via System Events if Accessibility granted) and jump-back (`open`)
 - `assets/trayTemplate*.png` → generated monochrome tray icon
 
 ## Conventions
@@ -25,3 +26,9 @@
 ### 2026-12-20 — Spec and v0.1 prototype
 - Wrote `docs/SPEC.md` and Electron prototype (tray, strip, hotkey capture, states, idle/waiting/pid bell).
 - Open: confirm "Taskdriver" = Todoist; default idle limit 25 min; strip shape.
+
+### 2026-12-20 — Bubble, shortcut choice, app links
+- Strip collapses to an always-on-top bubble; window not closable (destroyed on quit); dock icon kept.
+- Capture shortcut chosen from tray menu, falls back if registration fails, saved in `<userData>/settings.json`.
+- `app.focus({steal:true})` on show: without it the strip appeared but keystrokes went to the previous app.
+- Threads store `app {name,bundle,window}`; last external app polled every 2s. macOS only.
