@@ -56,7 +56,8 @@ if [ "$UNINSTALL" = 1 ]; then
   [ -f "$DIR/cli/threads.js" ] && command -v node >/dev/null && node "$DIR/cli/threads.js" uninstall-claude-hooks || true
   for f in $(rc_files); do
     if grep -q "$RC_MARK" "$f"; then
-      grep -v "$RC_MARK" "$f" > "$f.threads-tmp" && mv "$f.threads-tmp" "$f"
+      { grep -v "$RC_MARK" "$f" || true; } > "$f.threads-tmp"
+      cat "$f.threads-tmp" > "$f" && rm "$f.threads-tmp"
       say "Removed the shell hook from $f"
     fi
   done
