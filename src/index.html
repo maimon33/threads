@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'self'">
+<title>Threads</title>
+<style>
+  :root { color-scheme: light dark; --bg: #1c1c1e; --fg: #f2f2f7; --dim: #8e8e93; --line: #2c2c2e;
+    --accent: #30d158; --font-size: 13px; --bubble-size: 44px; --bubble-radius: 50%;
+    --running: #30d158; --waiting: #ffd60a; --parked: #64d2ff; --done: #636366; --alert: #ff453a; }
+  @media (prefers-color-scheme: light) { :root { --bg: #f9f9fb; --fg: #1c1c1e; --line: #e5e5ea; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: var(--font-size) -apple-system, system-ui, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); }
+  header { display: flex; align-items: center; gap: 8px; padding: 10px 12px 6px; -webkit-app-region: drag; }
+  header h1 { font-size: 1em; margin: 0; flex: 1; letter-spacing: .02em; }
+  header button { -webkit-app-region: no-drag; }
+  #capture { display: block; width: calc(100% - 24px); margin: 0 12px 8px; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid var(--line); background: transparent; color: var(--fg); font: inherit; }
+  body:not(.capturing) #capture { display: none; }
+  #capture:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  ul { list-style: none; margin: 0; padding: 0 6px 12px; }
+  li { padding: 8px 6px; border-top: 1px solid var(--line); }
+  li.alert { background: color-mix(in srgb, var(--alert) 14%, transparent); border-radius: 6px; }
+  li.done .title { text-decoration: line-through; color: var(--dim); }
+  .row { display: flex; align-items: center; gap: 6px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+  .title { flex: 1; cursor: pointer; }
+  .meta { color: var(--dim); font-size: .85em; margin: 3px 0 0 14px; }
+  .details { margin: 4px 0 0 14px; }
+  .group { display: flex; align-items: center; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+  .label { color: var(--dim); font-size: .8em; text-transform: uppercase; letter-spacing: .05em; width: 64px; }
+  .hint { color: var(--dim); font-size: .8em; }
+  .spacer { flex: 1; }
+  select { font: inherit; font-size: .9em; background: transparent; color: var(--fg); border: 1px solid var(--line); border-radius: 5px; padding: 1px 4px; }
+  .details .meta, .details .event { margin-left: 0; }
+  .actions { display: flex; gap: 4px; margin: 5px 0 0 14px; flex-wrap: wrap; }
+  button { font-size: .85em; font-family: inherit; background: transparent; color: var(--dim); border: 1px solid var(--line);
+    border-radius: 5px; padding: 2px 6px; cursor: pointer; }
+  button:hover { color: var(--fg); }
+  button.on { color: #fff; background: var(--accent); border-color: var(--accent); }
+  .note { width: 100%; margin-top: 5px; padding: 4px 6px; font: inherit; border-radius: 5px;
+    border: 1px solid var(--parked); background: transparent; color: var(--fg); }
+  #bubble { display: none; }
+  body.bubble { background: transparent; overflow: hidden; }
+  body.bubble > :not(#bubble) { display: none; }
+  body.bubble #bubble { display: grid; place-items: center; width: var(--bubble-size); height: var(--bubble-size); border-radius: var(--bubble-radius);
+    background: var(--accent); color: #000; font-weight: 700; cursor: pointer; border: 2px solid var(--bg); }
+  body.bubble #bubble.alert { background: var(--alert); color: #fff; }
+  :root { --lvl-info: var(--dim); --lvl-changed: #bf5af2; --lvl-done: #30d158; --lvl-failed: #ff453a; --lvl-needs-you: #ff9f0a; }
+  .event { font-size: .85em; margin: 3px 0 0 14px; }
+  .event button { border: 0; padding: 0 2px; }
+  .lvl-info { color: var(--lvl-info); } .event.lvl-changed { color: var(--lvl-changed); } .event.lvl-done { color: var(--lvl-done); } .event.lvl-failed { color: var(--lvl-failed); } .event.lvl-needs-you { color: var(--lvl-needs-you); }
+  #offer { margin: 0 12px 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+  #offer-close { float: right; border: 0; padding: 0 2px; }
+  #offer .hint { color: var(--dim); font-size: 11px; margin-top: 4px; }
+  .rename { flex: 1; font: inherit; padding: 1px 4px; border-radius: 4px; border: 1px solid var(--parked); background: transparent; color: var(--fg); }
+  .empty { color: var(--dim); padding: 20px 12px; text-align: center; }
+</style>
+</head>
+<body>
+  <div id="bubble" title="Threads: click to open"></div>
+  <header><h1>THREADS</h1><button id="find" title="Find a thread, or type a new one and press Enter">🔍</button><button id="pin-tab" title="Pin the iTerm2 or Terminal tab you were just in">📌 tab</button><button id="settings" title="Settings: shortcut, appearance, sounds, start at login">⚙</button><button id="hide" title="Collapse to bubble">—</button></header>
+  <div id="offer" hidden><button id="offer-close" title="Dismiss (you can turn it on later in ⚙ Settings)">✕</button>Start Threads when you log in? <button id="offer-yes" title="Open Threads automatically when you log in">Yes</button> <button id="offer-no" title="Don't ask again (you can turn it on later in ⚙ Settings)">No thanks</button><div class="hint">You can change this any time in ⚙ Settings.</div></div>
+  <input id="capture" placeholder="What's in flight?   #pid 123  #idle 10">
+  <ul id="list"></ul>
+  <script src="accelerator.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>

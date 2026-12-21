@@ -1,0 +1,79 @@
+# AI_STATE
+
+## Purpose
+- Always-visible desktop "working memory": track running / waiting / parked / done threads, with a bell when something waits or goes idle.
+
+## Stack
+- Electron (Node, plain HTML/JS UI, no framework). Tauri was the original pick; Electron used because the dev Mac has no Rust toolchain.
+
+## Key files
+- `docs/SPEC.md` → product spec v0.1, guesses marked **(guess)**, open questions at the end
+- `src/threads.js` → pure logic: capture parsing (`#pid`, `#url`, `#idle`), bell rules. Unit-tested.
+- `src/main.js` → Electron main: tray, floating always-on-top strip, global hotkey `Cmd/Ctrl+Shift+Space`, JSON persistence, 15s bell loop
+- `src/renderer.js` + `src/index.html` → strip UI; talks to main via `src/preload.js` (`window.threads`)
+- `src/frontApp.js` → macOS front-app detection (`lsappinfo`, window title via System Events if Accessibility granted) and jump-back (`open`)
+- `src/events.js` → event → thread rules: levels, create-on-key, mute per kind, 10s burst grouping, quiet hours. Pure, tested.
+- `src/server.js` → local HTTP API (127.0.0.1:47321+, bearer token) for watchers; long-poll `/v1/commands` for the extension. No Electron imports.
+- `src/connection.js` → `connection.json` {port, token} location shared by app and CLI (`THREADS_HOME` overrides)
+- `cli/threads.js` → `threads` CLI: watch (via `script` for a real TTY), event, pin, shell-init, pair
+- `cli/detectors/*.js` → terminal detector plugins; `cli/runner.js` feeds them
+- `extension/` → Chrome MV3 extension; `detectors/` (background) and `content/detectors/` (in-page) plugins
+- `src/terminalTabs.js` → macOS AppleScript for iTerm2/Terminal: read the front tab's TTY, focus a tab by TTY
+- `install.sh` / `install.ps1` → source installers (clone or use own checkout, npm ci, `threads` on PATH, launcher, opt-in shell/Claude hooks, `--uninstall`)
+- `scripts/screenshots.js` → regenerates `docs/screenshots/*.png` (README images) offscreen from the real renderer with demo data
+- `docs/INSTALL.md` → install guide and platform notes
+- `src/settings.html` + `src/settings.js` → Settings window (general, sounds/quiet hours, appearance, pairing); `src/accelerator.js` shared shortcut helpers
+- `assets/trayTemplate*.png` → generated monochrome tray icon
+
+## Conventions
+- Data: `<userData>/threads.json` (macOS: `~/Library/Application Support/threads/threads.json`)
+- List order = priority. A thread rings once (`rungAt`), and any user action on it clears the ring.
+- Keep the UI framework-free so it can move to Tauri later.
+
+## Current initiatives
+- v0.1 prototype done. Next per spec: window/browser pins, calendar, task-app sync (Todoist?), focus mode, daily snapshot.
+
+## Session Log
+### 2026-12-20 — Spec and v0.1 prototype
+- Wrote `docs/SPEC.md` and Electron prototype (tray, strip, hotkey capture, states, idle/waiting/pid bell).
+- Open: confirm "Taskdriver" = Todoist; default idle limit 25 min; strip shape.
+
+### 2026-12-20 — Bubble, shortcut choice, app links
+- Strip collapses to an always-on-top bubble; window not closable (destroyed on quit); dock icon kept.
+- Capture shortcut chosen from tray menu, falls back if registration fails, saved in `<userData>/settings.json`.
+- `app.focus({steal:true})` on show: without it the strip appeared but keystrokes went to the previous app.
+- Threads store `app {name,bundle,window}`; last external app polled every 2s. macOS only.
+- Shortcut is recordable from the strip's ⌨ button (renderer maps KeyboardEvent → Electron accelerator); global shortcuts are unregistered while recording.
+
+### 2026-12-20 — Pluggable watchers
+- Terminal CLI + shell hooks + Claude Code hook + browser extension report to the app's local API.
+- Thread fields added: `key`, `source`, `events[]`, `level`, `focus`, `mute[]`. Settings now hold `token` and `quietHours`.
+- Extension not yet tested in a real browser (Chrome stable can't load extensions from automation).
+- License: MIT.
+
+### 2026-12-20 — MIT license, opt-in start at login
+- `src/loginItem.js`: packaged/Windows use Electron login items; a dev checkout on macOS/Linux writes a LaunchAgent / autostart .desktop only when the user opts in.
+- The strip offers it once (`settings.loginOffered`); the tray has a checkbox. Off by default.
+
+### 2026-12-20 — One-click tab pinning, Claude Code auto-pin
+- `threads claude-hook` (+ `install-claude-hooks`, installed in Assi's ~/.claude/settings.json next to their own iTerm2 `cc-status` hook). Thread key `shell:<tty>` found via the ancestor process, so the shell hook and Claude share one thread per tab.
+- Strip 📌 button / tray item pins the last-front iTerm2/Terminal tab; jump focuses that tab by TTY.
+- Shortcut not firing in Claude: undiagnosed. Each fire is now logged to `<userData>/hotkey.log` with the front app.
+
+### 2026-12-20 — Installers and tooltips
+- install.sh tested on macOS (sandboxed HOME) and Debian 12 in Docker (install, CLI, bash hook, uninstall). install.ps1 only parse-checked (no Windows machine).
+- Every button has a hover title.
+- Next: packaged builds (electron-builder) so users don't need Node; the repo must be pushed before the curl/irm one-liners work.
+
+### 2026-12-21 — Settings window and appearance
+- All options moved from the tray into a Settings window (⚙ in the strip, tray "Settings…"). Tray keeps quick actions only.
+- `settings.appearance` {theme, accent, opacity, fontSize, width, position, bubbleShape, bubbleSize}; applied via nativeTheme, win.setOpacity, CSS vars, and corner snapping (`placeStrip`).
+- Also `settings.sound`, `settings.idleMin` (default idle for new threads).
+
+### 2026-12-21 — Thread states: Auto vs manual; detail view redesign; README screenshots
+- Events may carry `state`; `t.autoState` keeps the watcher's latest, `t.stateLocked` is set when the user picks a state by hand (dropdown, "Auto" unlocks). Manual Done mutes bells for that thread.
+- `rungAt` (red highlight) is set only by needs-you/failed and cleared by running/done events or by clicking the name (`seen`). `load()` clears it on done/changed threads (fixes stale "still pending" threads).
+- Claude hooks now send UserPromptSubmit and PostToolUse (running, info, no create) so a thread leaves "waiting" when work resumes.
+- Detail view: State dropdown, Linked to (↗/📎), "⏱ Still on it" (was "touch": resets idle timer).
+- `scripts/screenshots.js` (+ `demo-preload.js`, `hero.html`) renders `docs/screenshots/*.png` from the real UI with demo data: `./node_modules/.bin/electron scripts/screenshots.js`.
+
