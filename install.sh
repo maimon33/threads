@@ -149,7 +149,7 @@ fi
 cat <<EOF
 
 Threads is installed.
-  • Capture from anywhere: Cmd/Ctrl+Shift+Space (change it with the ⌨ button in the strip)
+  • Capture from anywhere: Cmd/Ctrl+Shift+Space (change it in ⚙ Settings)
   • Watch a command:       threads watch -- npm test
   • Optional extras:       ./install.sh --shell-hook --claude-hooks
   • Browser extension:     see docs/INSTALL.md

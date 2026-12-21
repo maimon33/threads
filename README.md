@@ -21,8 +21,7 @@ For development: `npm install`, then `npm start` (tied to the terminal) or `npm 
 - `Cmd/Ctrl+Shift+Space` anywhere, or 🔍 in the strip: type to find a thread, or type a new one and press Enter. Esc closes it; Esc again collapses the strip into a small always-on-top bubble (click it to reopen).
 - Tags: `#pid 4242` rings when that process exits, `#idle 10` sets the idle limit in minutes.
 - A new thread links to the app you were in. `↗ App` jumps back; `📎` re-links to the app you were last in. Window titles show if you grant Accessibility.
-- Change the shortcut: click the ⌨ button at the top of the strip and press the keys you want (Esc cancels). If it's taken, the old one stays.
 - Threads show only their name. Click a name to show its options (this also resets the idle timer); double-click it, or use ✎, to rename.
-- Start at login is off by default. Turn it on from the menu bar icon → Start at login.
+- ⚙ in the strip (or Settings… in the menu bar, ⌘,) holds the options: shortcut, start at login (off by default), idle time, sounds, quiet hours, appearance (theme, accent color, opacity, text size, width, corner, bubble shape and size) and the browser pairing code.
 
 MIT licensed. See [LICENSE](LICENSE).

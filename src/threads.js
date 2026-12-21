@@ -1,8 +1,8 @@
 const STATES = ['running', 'waiting', 'parked', 'done'];
 const DEFAULT_IDLE_MIN = 25;
 
-function parseCapture(line) {
-  const t = { pid: null, url: null, idleMin: DEFAULT_IDLE_MIN };
+function parseCapture(line, idleMin = DEFAULT_IDLE_MIN) {
+  const t = { pid: null, url: null, idleMin };
   const title = line
     .replace(/#pid\s+(\d+)/, (_, v) => { t.pid = Number(v); return ''; })
     .replace(/#url\s+(\S+)/, (_, v) => { t.url = v; return ''; })
@@ -12,8 +12,8 @@ function parseCapture(line) {
   return { ...t, title };
 }
 
-function newThread(line, now = Date.now()) {
-  const p = parseCapture(line);
+function newThread(line, now = Date.now(), idleMin) {
+  const p = parseCapture(line, idleMin);
   return {
     id: `${now}-${Math.random().toString(36).slice(2, 7)}`,
     title: p.title,

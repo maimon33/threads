@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, Notification, nativeImage, shell, screen, clipboard } = require('electron');
+const { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, Notification, nativeImage, shell, screen, clipboard, nativeTheme } = require('electron');
 const crypto = require('crypto');
 const { execFile } = require('child_process');
 const fs = require('fs');
@@ -17,13 +17,15 @@ const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 const SELF = ['Electron', 'threads', 'Threads'];
 
 let threads = [];
-let win, tray, stripBounds, hotkey, lastApp = null, captureApp = null, settings = {}, eventServer = null;
+let win, settingsWin, tray, stripBounds, hotkey, lastApp = null, captureApp = null, settings = {}, eventServer = null;
+const APPEARANCE = { theme: 'system', accent: '#30d158', opacity: 100, fontSize: 13, width: 340, position: 'top-right', bubbleShape: 'circle', bubbleSize: 44 };
+const look = () => ({ ...APPEARANCE, ...settings.appearance });
 const SOUNDS = { changed: 'Pop', done: 'Glass', failed: 'Basso', 'needs-you': 'Ping' };
-const QUIET = [null, { start: '22:00', end: '08:00' }, { start: '20:00', end: '09:00' }];
 
 const saveSettings = () => fs.writeFileSync(settingsFile(), JSON.stringify(settings, null, 2), { mode: 0o600 });
 
 function playSound(level) {
+  if (settings.sound === false) return;
   if (process.platform === 'darwin') execFile('afplay', [`/System/Library/Sounds/${SOUNDS[level] || 'Ping'}.aiff`]);
   else shell.beep();
 }
@@ -48,7 +50,6 @@ function onEvent(ev) {
   changed();
   return thread;
 }
-const BUBBLE = 44;
 
 function load() {
   try { threads = JSON.parse(fs.readFileSync(dataFile(), 'utf8')); } catch { threads = []; }
@@ -78,24 +79,67 @@ function updateTray() {
     { type: 'separator' },
     { label: 'Quick capture', accelerator: hotkey, click: () => showWin(true) },
     { label: 'Pin current terminal tab', click: pinTerminalTab },
-    { label: 'Capture shortcut', submenu: [...new Set([...HOTKEYS, hotkey].filter(Boolean))].map(k => ({ label: k, type: 'radio', checked: k === hotkey, click: () => setHotkey(k, true) })) },
-    { label: 'Quiet hours', submenu: QUIET.map(q => ({ label: q ? `${q.start}–${q.end}` : 'Off', type: 'radio',
-      checked: JSON.stringify(q) === JSON.stringify(settings.quietHours || null), click: () => { settings.quietHours = q; saveSettings(); } })) },
-    { label: 'Start at login', type: 'checkbox', checked: loginItem.isEnabled(), click: m => { loginItem.setEnabled(m.checked); settings.loginOffered = true; saveSettings(); } },
-    { label: 'Copy browser pairing code', enabled: !!eventServer, click: () => clipboard.writeText(`${eventServer.port}:${settings.token}`) },
     { label: stripBounds ? 'Show strip' : 'Collapse to bubble', click: () => (stripBounds ? showWin() : collapse()) },
     { type: 'separator' },
+    { label: 'Settings…', accelerator: 'CommandOrControl+,', click: openSettings },
     { label: 'Quit', role: 'quit' },
   ]));
+}
+
+function bubbleBounds(strip) {
+  const size = look().bubbleSize, pos = look().position;
+  return { x: pos.endsWith('left') ? strip.x : strip.x + strip.width - size,
+    y: pos.startsWith('bottom') ? strip.y + strip.height - size : strip.y, width: size, height: size };
 }
 
 function collapse() {
   if (stripBounds) return;
   stripBounds = win.getBounds();
   win.setResizable(false);
-  win.setBounds({ x: stripBounds.x + stripBounds.width - BUBBLE, y: stripBounds.y, width: BUBBLE, height: BUBBLE });
+  win.setBounds(bubbleBounds(stripBounds));
   win.webContents.send('mode', 'bubble');
   updateTray();
+}
+
+function placeStrip() {
+  const { workArea: a } = screen.getPrimaryDisplay();
+  const { width, position } = look(), height = (stripBounds || win.getBounds()).height, m = 20;
+  const bounds = { width, height, x: position.endsWith('left') ? a.x + m : a.x + a.width - width - m,
+    y: position.startsWith('bottom') ? a.y + a.height - height - m : a.y + m };
+  if (stripBounds) { stripBounds = bounds; win.setBounds(bubbleBounds(bounds)); } else win.setBounds(bounds);
+}
+
+function applyAppearance(reposition = false) {
+  const l = look();
+  nativeTheme.themeSource = l.theme;
+  win.setOpacity(l.opacity / 100);
+  win.webContents.send('appearance', l);
+  if (reposition) placeStrip();
+}
+
+const publicSettings = () => ({
+  appearance: look(), hotkey, login: loginItem.isEnabled(), sound: settings.sound !== false,
+  idleMin: settings.idleMin || 25, quietHours: settings.quietHours || null,
+  pairing: eventServer ? `${eventServer.port}:${settings.token}` : null,
+});
+
+function setSetting(key, value) {
+  if (key === 'login') { loginItem.setEnabled(value); settings.loginOffered = true; }
+  else if (key.startsWith('appearance.')) {
+    const k = key.slice(11);
+    settings.appearance = { ...settings.appearance, [k]: value };
+    applyAppearance(['width', 'position', 'bubbleSize'].includes(k));
+  } else settings[key] = value;
+  saveSettings();
+  updateTray();
+}
+
+function openSettings() {
+  if (settingsWin && !settingsWin.isDestroyed()) return settingsWin.focus();
+  settingsWin = new BrowserWindow({ width: 440, height: 640, title: 'Threads Settings', alwaysOnTop: true, minimizable: false,
+    webPreferences: { preload: path.join(__dirname, 'preload.js') } });
+  settingsWin.loadFile(path.join(__dirname, 'settings.html'));
+  if (process.platform === 'darwin') app.focus({ steal: true });
 }
 
 function setHotkey(preferred, explicit = false) {
@@ -107,6 +151,7 @@ function setHotkey(preferred, explicit = false) {
   }
   if (explicit || hotkey !== preferred) { settings.hotkey = hotkey; saveSettings(); }
   win?.webContents.send('hotkey', hotkey);
+  if (settingsWin && !settingsWin.isDestroyed()) settingsWin.webContents.send('hotkey', hotkey);
   if (tray) updateTray();
 }
 
@@ -149,16 +194,16 @@ function showWin(capture = false) {
 }
 
 function createWindow() {
-  const { workArea } = screen.getPrimaryDisplay();
   win = new BrowserWindow({
-    width: 340, height: 460,
-    x: workArea.x + workArea.width - 360, y: workArea.y + 20,
+    width: look().width, height: 460,
     frame: false, transparent: true, alwaysOnTop: true, closable: false, resizable: true, skipTaskbar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js') },
   });
   win.setVisibleOnAllWorkspaces(true);
   win.loadFile(path.join(__dirname, 'index.html'));
+  placeStrip();
   win.webContents.on('did-finish-load', () => {
+    applyAppearance();
     win.webContents.send('threads', threads);
     win.webContents.send('hotkey', hotkey);
     if (!settings.loginOffered && !loginItem.isEnabled()) win.webContents.send('offer-login');
@@ -186,7 +231,7 @@ const update = (id, fn) => {
 
 ipcMain.on('add', (_, line) => {
   if (!line.trim()) return;
-  threads.unshift({ ...newThread(line), app: captureApp || lastApp });
+  threads.unshift({ ...newThread(line, Date.now(), settings.idleMin), app: captureApp || lastApp });
   captureApp = null;
   changed();
 });
@@ -208,6 +253,10 @@ ipcMain.on('pin-tab', pinTerminalTab);
 ipcMain.on('rename', (_, id, title) => update(id, t => { t.title = title; }));
 ipcMain.on('recording', (_, on) => { if (on) globalShortcut.unregisterAll(); else setHotkey(hotkey); });
 ipcMain.on('set-hotkey', (_, k) => setHotkey(k, true));
+ipcMain.on('open-settings', openSettings);
+ipcMain.handle('get-settings', publicSettings);
+ipcMain.on('set-setting', (_, k, v) => setSetting(k, v));
+ipcMain.on('copy', (_, text) => clipboard.writeText(text));
 ipcMain.on('login-offer', (_, yes) => { if (yes) loginItem.setEnabled(true); settings.loginOffered = true; saveSettings(); updateTray(); });
 
 app.whenReady().then(() => {
@@ -215,9 +264,9 @@ app.whenReady().then(() => {
   const icon = nativeImage.createFromPath(path.join(__dirname, '..', 'assets', 'trayTemplate.png'));
   icon.setTemplateImage(true);
   tray = new Tray(icon);
+  try { settings = JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch {}
   createWindow();
   updateTray();
-  try { settings = JSON.parse(fs.readFileSync(settingsFile(), 'utf8')); } catch {}
   if (!settings.token) { settings.token = crypto.randomBytes(24).toString('hex'); saveSettings(); }
   setHotkey(settings.hotkey || HOTKEYS[0]);
   startServer({ token: settings.token, onEvent }).then(s => {

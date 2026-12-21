@@ -105,7 +105,7 @@ if (-not $NoLaunch) { Say 'Starting Threads'; Start-Process $Electron -ArgumentL
 Write-Host @"
 
 Threads is installed.
-  * Capture from anywhere: Ctrl+Shift+Space (change it with the keyboard button in the strip)
+  * Capture from anywhere: Ctrl+Shift+Space (change it in Settings)
   * Watch a command:       threads watch -- npm test
   * Claude Code hooks:     .\install.ps1 -ClaudeHooks
   * Browser extension:     see docs\INSTALL.md

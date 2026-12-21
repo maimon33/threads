@@ -58,15 +58,15 @@ Or run it without installing anything: `npm install && npm start`.
 
 ## After installing
 
-- **Capture shortcut:** `Cmd/Ctrl+Shift+Space`. Click ⌨ in the strip to record your own.
-- **Start at login:** off by default. Threads offers it once, and you can switch it any time from the menu bar or tray icon.
+- **Capture shortcut:** `Cmd/Ctrl+Shift+Space`. Record your own in ⚙ Settings.
+- **Start at login:** off by default. Threads offers it once, and you can switch it any time in ⚙ Settings.
 - **Terminal watchers, shell hook and Claude Code:** see [watchers.md](watchers.md).
 
 ### Browser extension (Chrome, Edge, Brave, Arc)
 
 1. Open `chrome://extensions` (Edge: `edge://extensions`) and turn on **Developer mode**.
 2. Choose **Load unpacked** and pick the `extension` folder inside the install folder (`~/.threads-app/extension`).
-3. From the Threads menu bar or tray icon, choose **Copy browser pairing code**. Paste it in the extension's options page.
+3. In Threads, open ⚙ Settings and copy the **pairing code**. Paste it in the extension's options page.
 
 ## Platform notes
 

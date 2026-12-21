@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'; script-src 'self'">
+<title>Threads Settings</title>
+<style>
+  :root { color-scheme: light dark; --bg: #1c1c1e; --fg: #f2f2f7; --dim: #8e8e93; --line: #3a3a3c; }
+  @media (prefers-color-scheme: light) { :root { --bg: #f9f9fb; --fg: #1c1c1e; --line: #d1d1d6; } }
+  body { margin: 0; padding: 8px 20px 20px; font: 13px -apple-system, system-ui, "Segoe UI", sans-serif; background: var(--bg); color: var(--fg); }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 22px 0 6px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+  .row label { flex: 1; }
+  .row small { display: block; color: var(--dim); font-size: 11px; }
+  select, input[type=time], input[type=number], button { font: inherit; }
+  input[type=range] { width: 140px; }
+  input[type=number] { width: 60px; }
+  button { padding: 3px 10px; }
+  output { width: 44px; text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; }
+  code { font-size: 11px; word-break: break-all; }
+</style>
+</head>
+<body>
+  <h2>General</h2>
+  <div class="row"><label>Capture shortcut<small>Opens the strip with 🔍 ready to type</small></label>
+    <button id="hotkey" title="Click, then press the keys you want (Esc cancels)"></button></div>
+  <div class="row"><label for="login">Start at login</label><input type="checkbox" id="login" title="Open Threads automatically when you log in"></div>
+  <div class="row"><label for="idleMin">Ring when a running thread is untouched for<small>Minutes. Applies to new threads.</small></label>
+    <input type="number" id="idleMin" min="1" max="600" title="Minutes before an untouched running thread rings"></div>
+
+  <h2>Sounds &amp; quiet hours</h2>
+  <div class="row"><label for="sound">Play sounds</label><input type="checkbox" id="sound" title="Turn bell sounds on or off (notifications still show)"></div>
+  <div class="row"><label for="quiet">Quiet hours<small>Notifications show, but without sound</small></label>
+    <input type="checkbox" id="quiet" title="Silence bells during these hours">
+    <input type="time" id="quietStart" title="Quiet hours start"> – <input type="time" id="quietEnd" title="Quiet hours end"></div>
+
+  <h2>Appearance</h2>
+  <div class="row"><label for="theme">Theme</label>
+    <select id="theme" data-look title="Light, dark, or follow the system"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></div>
+  <div class="row"><label for="accent">Accent color<small>Bubble, buttons and focus</small></label><input type="color" id="accent" data-look title="Pick the accent color"></div>
+  <div class="row"><label for="opacity">Strip opacity</label><input type="range" id="opacity" data-look min="40" max="100" title="How see-through the strip is"><output for="opacity"></output></div>
+  <div class="row"><label for="fontSize">Text size</label><input type="range" id="fontSize" data-look min="11" max="18" title="Text size in the strip"><output for="fontSize"></output></div>
+  <div class="row"><label for="width">Strip width</label><input type="range" id="width" data-look min="260" max="520" step="10" title="Width of the strip in pixels"><output for="width"></output></div>
+  <div class="row"><label for="position">Position<small>Snaps the strip to a corner</small></label>
+    <select id="position" data-look title="Which screen corner the strip sits in"><option value="top-right">Top right</option><option value="top-left">Top left</option><option value="bottom-right">Bottom right</option><option value="bottom-left">Bottom left</option></select></div>
+  <div class="row"><label for="bubbleShape">Bubble shape</label>
+    <select id="bubbleShape" data-look title="Shape of the collapsed bubble"><option value="circle">Circle</option><option value="rounded">Rounded square</option><option value="square">Square</option></select></div>
+  <div class="row"><label for="bubbleSize">Bubble size</label><input type="range" id="bubbleSize" data-look min="32" max="72" step="4" title="Size of the collapsed bubble in pixels"><output for="bubbleSize"></output></div>
+  <div class="row"><label></label><button id="reset" title="Put every appearance option back to its default">Reset appearance</button></div>
+
+  <h2>Browser extension</h2>
+  <div class="row"><label>Pairing code<small>Paste it in the extension's options page</small><code id="pairing"></code></label>
+    <button id="copy" title="Copy the pairing code">Copy</button></div>
+
+  <script src="accelerator.js"></script>
+  <script src="settings.js"></script>
+</body>
+</html>

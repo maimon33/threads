@@ -59,7 +59,7 @@ Any script can do the same: `threads event --key mything --level failed --messag
 ## Browser (Chrome, Edge, Brave, Arc)
 
 1. Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked**, and pick the `extension/` folder.
-2. In the Threads menu bar icon, choose **Copy browser pairing code**. Paste it in the extension's options page.
+2. In Threads, open ⚙ Settings and click **Copy** next to the pairing code. Paste it in the extension's options page.
 3. On any tab, click the extension icon and choose **Pin tab**. You can add text to ring on when it appears or disappears.
 
 | Detector | When |
@@ -77,7 +77,7 @@ Any script can do the same: `threads event --key mything --level failed --messag
 ## Rules
 
 - **Mute a kind on one thread:** click 🔕 next to its last event.
-- **Quiet hours:** menu bar icon → Quiet hours. Events are still shown, just without sound.
+- **Quiet hours and sounds:** ⚙ Settings. Events are still shown during quiet hours, just without sound.
 - Settings are in `settings.json` in the app's data folder (macOS: `~/Library/Application Support/threads/`).
 
 ## API

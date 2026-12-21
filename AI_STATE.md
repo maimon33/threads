@@ -21,6 +21,7 @@
 - `src/terminalTabs.js` → macOS AppleScript for iTerm2/Terminal: read the front tab's TTY, focus a tab by TTY
 - `install.sh` / `install.ps1` → source installers (clone or use own checkout, npm ci, `threads` on PATH, launcher, opt-in shell/Claude hooks, `--uninstall`)
 - `docs/INSTALL.md` → install guide and platform notes
+- `src/settings.html` + `src/settings.js` → Settings window (general, sounds/quiet hours, appearance, pairing); `src/accelerator.js` shared shortcut helpers
 - `assets/trayTemplate*.png` → generated monochrome tray icon
 
 ## Conventions
@@ -62,3 +63,8 @@
 - install.sh tested on macOS (sandboxed HOME) and Debian 12 in Docker (install, CLI, bash hook, uninstall). install.ps1 only parse-checked (no Windows machine).
 - Every button has a hover title.
 - Next: packaged builds (electron-builder) so users don't need Node; the repo must be pushed before the curl/irm one-liners work.
+
+### 2026-12-21 — Settings window and appearance
+- All options moved from the tray into a Settings window (⚙ in the strip, tray "Settings…"). Tray keeps quick actions only.
+- `settings.appearance` {theme, accent, opacity, fontSize, width, position, bubbleShape, bubbleSize}; applied via nativeTheme, win.setOpacity, CSS vars, and corner snapping (`placeStrip`).
+- Also `settings.sound`, `settings.idleMin` (default idle for new threads).
