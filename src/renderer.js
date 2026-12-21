@@ -53,7 +53,10 @@ function render(threads) {
   if (editing) return;
   list.replaceChildren();
   if (!threads.length) list.append(el('li', { className: 'empty', textContent: 'Nothing in flight. Use the capture shortcut anywhere.' }));
-  for (const t of threads) {
+  const q = document.body.classList.contains('capturing') ? capture.value.replace(/#\w+\s+\S+/g, '').trim().toLowerCase() : '';
+  const shown = threads.filter(t => !q || t.title.toLowerCase().includes(q));
+  if (q && !shown.length) list.append(el('li', { className: 'empty', textContent: 'No match. Press Enter to add it as a new thread.' }));
+  for (const t of shown) {
     const li = el('li', { className: `${t.state}${t.rungAt ? ' alert' : ''}` });
     const dot = el('span', { className: 'dot' });
     dot.style.background = t.rungAt && t.level ? `var(--lvl-${t.level})` : `var(--${t.state})`;
@@ -131,7 +134,7 @@ let currentHotkey = null, recording = false;
 api.onHotkey(k => {
   currentHotkey = k;
   hotkeyBtn.textContent = `⌨ ${pretty(k)}`;
-  capture.placeholder = `What's in flight?  (${pretty(k)})  #pid 123`;
+  capture.placeholder = `Find, or type a new thread + Enter  (${pretty(k)})`;
 });
 
 const KEYS = { Space: 'Space', Enter: 'Return', Tab: 'Tab', Backspace: 'Backspace', ArrowUp: 'Up', ArrowDown: 'Down',
@@ -162,18 +165,33 @@ window.addEventListener('keydown', e => {
   if (acc) api.setHotkey(acc); else api.recordHotkey(false);
   hotkeyBtn.textContent = `⌨ ${pretty(acc || currentHotkey)}`;
 }, true);
-api.onCapture(() => { capture.focus(); capture.select(); });
+function openCapture() {
+  document.body.classList.add('capturing');
+  capture.focus();
+  capture.select();
+}
+
+function closeCapture() {
+  capture.value = '';
+  document.body.classList.remove('capturing');
+  render(last);
+}
+
+api.onCapture(openCapture);
+document.getElementById('find').onclick = () => (document.body.classList.contains('capturing') ? closeCapture() : openCapture());
+capture.oninput = () => render(last);
+capture.onblur = () => { if (!capture.value.trim()) closeCapture(); };
 setInterval(() => render(last), 30_000);
 
 capture.onkeydown = e => {
-  if (e.key === 'Enter') { api.add(capture.value); capture.value = ''; }
-  if (e.key === 'Escape') api.hide();
+  if (e.key === 'Enter') { api.add(capture.value); closeCapture(); }
+  if (e.key === 'Escape') { if (capture.value) closeCapture(); else api.hide(); }
 };
 document.getElementById('hide').onclick = () => api.hide();
 document.getElementById('pin-tab').onclick = () => api.pinTab();
 
 const offer = document.getElementById('offer');
 api.onOfferLogin(() => { offer.hidden = false; });
-for (const [id, yes] of [['offer-yes', true], ['offer-no', false]]) {
+for (const [id, yes] of [['offer-yes', true], ['offer-no', false], ['offer-close', false]]) {
   document.getElementById(id).onclick = () => { api.answerLogin(yes); offer.hidden = true; };
 }

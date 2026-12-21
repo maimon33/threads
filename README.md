@@ -18,7 +18,7 @@ Details, options and uninstalling: [docs/INSTALL.md](docs/INSTALL.md).
 
 For development: `npm install`, then `npm start` (tied to the terminal) or `npm run app` (detached).
 
-- `Cmd/Ctrl+Shift+Space` anywhere: quick capture. Enter saves, Esc collapses the strip into a small always-on-top bubble (click it to reopen).
+- `Cmd/Ctrl+Shift+Space` anywhere, or 🔍 in the strip: type to find a thread, or type a new one and press Enter. Esc closes it; Esc again collapses the strip into a small always-on-top bubble (click it to reopen).
 - Tags: `#pid 4242` rings when that process exits, `#idle 10` sets the idle limit in minutes.
 - A new thread links to the app you were in. `↗ App` jumps back; `📎` re-links to the app you were last in. Window titles show if you grant Accessibility.
 - Change the shortcut: click the ⌨ button at the top of the strip and press the keys you want (Esc cancels). If it's taken, the old one stays.
