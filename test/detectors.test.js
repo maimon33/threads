@@ -10,6 +10,7 @@ function run(opts = {}) {
 }
 
 test('exit codes and signals', () => {
+  const done = run(); done.r.exit({ code: 0 }, 1000); assert.strictEqual(done.events[0].state, 'done');
   for (const [res, want] of [[{ code: 0 }, 'exit:done'], [{ code: 2 }, 'exit:failed'], [{ code: null, signal: 'SIGKILL' }, 'exit:failed'], [{ code: 130 }, 'exit:info']]) {
     const { r, kinds } = run();
     r.exit(res, 65_000);

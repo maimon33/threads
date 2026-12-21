@@ -134,7 +134,7 @@ async function watch(args) {
   const pending = [];
   const emit = e => pending.push(send({ ...base, ...e }));
 
-  await send({ ...base, kind: 'start', level: 'info', message: `started: ${title}`, create: true });
+  await send({ ...base, kind: 'start', level: 'info', state: 'running', message: `started: ${title}`, create: true });
   const runner = createRunner({ detectors: detectors.filter(d => !(f.off || []).includes(d.id)), opts, emit });
   const { child, stop } = spawnWatched(cmd, text => runner.feed(text));
   const tick = setInterval(() => runner.tick(Date.now(), sampleTree(child.pid)), 1000);
@@ -203,10 +203,12 @@ threads() { ${run} "$@"; }`);
 }
 
 const CLAUDE_EVENTS = {
-  SessionStart: { kind: 'pin', level: 'info', message: 'Claude Code session started', create: true },
-  Notification: { kind: 'agent', level: 'needs-you' },
-  Stop: { kind: 'agent', level: 'done', message: 'Claude finished, your turn' },
-  SessionEnd: { kind: 'agent', level: 'info', message: 'session ended' },
+  SessionStart: { kind: 'pin', level: 'info', state: 'running', message: 'Claude Code session started' },
+  UserPromptSubmit: { kind: 'agent', level: 'info', state: 'running', message: 'working on your prompt' },
+  PostToolUse: { kind: 'agent', level: 'info', state: 'running', message: 'working', create: false },
+  Notification: { kind: 'agent', level: 'needs-you', state: 'waiting' },
+  Stop: { kind: 'agent', level: 'done', state: 'waiting', message: 'Claude finished, your turn' },
+  SessionEnd: { kind: 'agent', level: 'info', state: 'done', message: 'session ended', create: false },
 };
 
 async function claudeHook() {

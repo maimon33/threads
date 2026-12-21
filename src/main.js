@@ -53,6 +53,7 @@ function onEvent(ev) {
 
 function load() {
   try { threads = JSON.parse(fs.readFileSync(dataFile(), 'utf8')); } catch { threads = []; }
+  for (const t of threads) if (t.rungAt && (t.level === 'done' || t.level === 'changed')) t.rungAt = null;
 }
 
 function save() {
@@ -238,7 +239,12 @@ ipcMain.on('add', (_, line) => {
 ipcMain.on('link', (_, id) => update(id, t => { t.app = lastApp; }));
 ipcMain.on('jump', (_, id) => { const t = threads.find(x => x.id === id); if (t) { jump(t); update(id, () => {}); } });
 ipcMain.on('mute', (_, id, kind) => update(id, t => { t.mute = [...new Set([...(t.mute || []), kind])]; }));
-ipcMain.on('state', (_, id, state, note) => update(id, t => { t.state = state; if (note !== undefined) t.note = note; }));
+ipcMain.on('state', (_, id, state, note) => update(id, t => {
+  t.stateLocked = state !== 'auto';
+  t.state = state === 'auto' ? t.autoState || 'running' : state;
+  if (note !== undefined) t.note = note;
+}));
+ipcMain.on('seen', (_, id) => { const t = threads.find(x => x.id === id); if (t) { t.rungAt = null; changed(); } });
 ipcMain.on('touch', (_, id) => update(id, () => {}));
 ipcMain.on('remove', (_, id) => { threads = threads.filter(t => t.id !== id); changed(); });
 ipcMain.on('move', (_, id, dir) => {

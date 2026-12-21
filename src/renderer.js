@@ -65,7 +65,7 @@ function render(threads) {
       clearTimeout(clickTimer);
       clickTimer = setTimeout(() => {
         expanded.has(t.id) ? expanded.delete(t.id) : expanded.add(t.id);
-        api.touch(t.id);
+        t.rungAt ? api.seen(t.id) : render(last);
       }, 250);
     };
     title.ondblclick = () => { clearTimeout(clickTimer); rename(t, title); };
@@ -73,44 +73,45 @@ function render(threads) {
     list.append(li);
     if (!expanded.has(t.id)) continue;
 
-    const meta = [t.state, `touched ${ago(Date.now() - t.touchedAt)}`];
-    if (t.pid) meta.push(`watching pid ${t.pid}`);
-    if (t.app) meta.push(`in ${t.app.name}${t.app.window ? ` — ${t.app.window}` : ''}`);
-    if (t.state === 'parked' && t.note) meta.push(`↳ ${t.note}`);
-    li.append(el('div', { className: 'meta', textContent: meta.join(' · ') }));
-    const last = t.events?.[0];
-    if (last) {
-      const mute = el('button', { textContent: '🔕', title: `Stop ringing for "${last.kind}" on this thread` });
-      mute.onclick = () => api.mute(t.id, last.kind);
-      const line = el('div', { className: `event lvl-${last.level}`, textContent: `${last.kind}: ${last.message} · ${ago(Date.now() - last.at)} ` });
-      if (last.level !== 'info' && !t.mute?.includes(last.kind)) line.append(mute);
-      li.append(line);
+    const details = el('div', { className: 'details' });
+    const label = text => el('span', { className: 'label', textContent: text });
+    const btn = (text, tip, onclick) => Object.assign(el('button', { textContent: text, title: tip }), { onclick });
+
+    const status = [`last activity ${ago(Date.now() - t.touchedAt)}`];
+    if (t.state === 'running') status.push(`rings if idle ${t.idleMin}m`);
+    if (t.pid) status.push(`watching pid ${t.pid}`);
+    details.append(el('div', { className: 'meta', textContent: status.join(' · ') }));
+    if (t.state === 'parked' && t.note) details.append(el('div', { className: 'meta', textContent: `↳ ${t.note}` }));
+    const latest = t.events?.[0];
+    if (latest) {
+      const line = el('div', { className: `event lvl-${latest.level}`, textContent: `${latest.message || latest.kind} · ${ago(Date.now() - latest.at)} ` });
+      if (latest.level !== 'info' && !t.mute?.includes(latest.kind)) line.append(btn('🔕', `Stop ringing for "${latest.kind}" events on this thread`, () => api.mute(t.id, latest.kind)));
+      details.append(line);
     }
 
-    const actions = el('div', { className: 'actions' });
-    for (const s of STATES) {
-      const b = el('button', { textContent: s, className: s === t.state ? 'on' : '', title: STATE_TIPS[s] });
-      b.onclick = () => (s === 'parked' ? askNote(li, t) : api.setState(t.id, s));
-      actions.append(b);
-    }
-    const up = el('button', { textContent: '↑', title: 'Move up: higher priority' });
-    up.onclick = () => api.move(t.id, -1);
-    const down = el('button', { textContent: '↓', title: 'Move down: lower priority' });
-    down.onclick = () => api.move(t.id, 1);
-    const del = el('button', { textContent: '✕', title: 'Delete this thread' });
-    del.onclick = () => api.remove(t.id);
-    const link = el('button', { textContent: '📎', title: 'Link to the app you were last in' });
-    link.onclick = () => api.link(t.id);
-    const ren = el('button', { textContent: '✎', title: 'Rename this thread' });
-    ren.onclick = () => rename(t, title);
-    actions.append(ren, up, down, link, del);
-    const target = t.focus?.tab ? 'tab' : t.focus?.tty ? `${(t.focus.app || {}).name || 'terminal'} tab` : (t.focus?.app || t.app)?.name;
-    if (target) {
-      const jump = el('button', { textContent: `↗ ${target}`, title: 'Go back to the tab or app this thread is linked to' });
-      jump.onclick = () => api.jump(t.id);
-      actions.prepend(jump);
-    }
-    li.append(actions);
+    const state = el('select', { title: 'Auto: Threads sets the state from what it sees (exit codes, prompts, Claude). Picking a state yourself overrides that until you choose Auto again.' });
+    const detected = t.autoState ? ` (${t.autoState})` : '';
+    state.append(el('option', { value: 'auto', textContent: `Auto${detected}` }), ...STATES.map(s => el('option', { value: s, textContent: s[0].toUpperCase() + s.slice(1), title: STATE_TIPS[s] })));
+    state.value = t.stateLocked ? t.state : 'auto';
+    state.onchange = () => (state.value === 'parked' ? askNote(li, t) : api.setState(t.id, state.value));
+    const lockNote = el('span', { className: 'hint', textContent: t.stateLocked ? '🔒 set by you' : `now ${t.state}` });
+    details.append(el('div', { className: 'group' }, label('State'), state, lockNote));
+
+    const target = t.focus?.tab ? 'browser tab' : t.focus?.tty ? `${(t.focus.app || {}).name || 'terminal'} tab` : (t.focus?.app || t.app)?.name;
+    const linkGroup = el('div', { className: 'group' }, label('Linked to'));
+    if (target) linkGroup.append(btn(`↗ ${target}`, 'Go back to the tab or window this thread is linked to', () => api.jump(t.id)));
+    else linkGroup.append(el('span', { className: 'hint', textContent: 'nothing yet' }));
+    linkGroup.append(btn('📎', 'Link this thread to the app you were in last', () => api.link(t.id)));
+    details.append(linkGroup);
+
+    details.append(el('div', { className: 'group' },
+      btn('⏱ Still on it', `Reset the idle timer: it rings again after ${t.idleMin} minutes without activity`, () => api.touch(t.id)),
+      el('span', { className: 'spacer' }),
+      btn('✎', 'Rename this thread', () => rename(t, title)),
+      btn('↑', 'Move up: higher priority', () => api.move(t.id, -1)),
+      btn('↓', 'Move down: lower priority', () => api.move(t.id, 1)),
+      btn('✕', 'Delete this thread', () => api.remove(t.id))));
+    li.append(details);
   }
 }
 

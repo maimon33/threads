@@ -88,3 +88,5 @@ Any script can do the same: `threads event --key mything --level failed --messag
 { "key": "ci:my-repo", "title": "CI my-repo", "source": "my-script", "kind": "ci", "level": "failed",
   "message": "main is red", "create": true, "focus": { "app": { "name": "Google Chrome" } } }
 ```
+
+Optional `"state"` (`running`, `waiting`, `parked`, `done`) tells the thread what it is now. It applies while the thread is on *Auto*; once the user picks a state by hand, events still ring but no longer change it. Without `state`, a `needs-you` or `failed` event sets the thread to waiting.

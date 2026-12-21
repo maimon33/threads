@@ -6,16 +6,16 @@ export default {
   id: 'downloads',
   description: 'Downloads over 10s: finished, failed, or stalled for a minute.',
   setup(api) {
-    const send = (item, level, message) => api.post({
+    const send = (item, level, message, state) => api.post({
       key: `download:${item.id}`, title: `Download ${item.filename?.split(/[\\/]/).pop() || item.url}`,
-      source: 'browser', kind: 'download', level, message, create: true,
+      source: 'browser', kind: 'download', level, message, state, create: true,
     });
     chrome.downloads.onChanged.addListener(async d => {
       if (!d.state) return;
       const [item] = await chrome.downloads.search({ id: d.id });
       const took = Date.parse(item.endTime || new Date()) - Date.parse(item.startTime);
-      if (d.state.current === 'complete' && took > SLOW_MS) send(item, 'done', 'download finished');
-      if (d.state.current === 'interrupted') send(item, 'failed', `download failed: ${item.error || 'interrupted'}`);
+      if (d.state.current === 'complete' && took > SLOW_MS) send(item, 'done', 'download finished', 'done');
+      if (d.state.current === 'interrupted') send(item, 'failed', `download failed: ${item.error || 'interrupted'}`, 'waiting');
       seen.delete(d.id);
     });
     chrome.alarms.create('threads-downloads', { periodInMinutes: 0.5 });

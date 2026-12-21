@@ -20,6 +20,7 @@
 - `extension/` → Chrome MV3 extension; `detectors/` (background) and `content/detectors/` (in-page) plugins
 - `src/terminalTabs.js` → macOS AppleScript for iTerm2/Terminal: read the front tab's TTY, focus a tab by TTY
 - `install.sh` / `install.ps1` → source installers (clone or use own checkout, npm ci, `threads` on PATH, launcher, opt-in shell/Claude hooks, `--uninstall`)
+- `scripts/screenshots.js` → regenerates `docs/screenshots/*.png` (README images) offscreen from the real renderer with demo data
 - `docs/INSTALL.md` → install guide and platform notes
 - `src/settings.html` + `src/settings.js` → Settings window (general, sounds/quiet hours, appearance, pairing); `src/accelerator.js` shared shortcut helpers
 - `assets/trayTemplate*.png` → generated monochrome tray icon
@@ -68,3 +69,11 @@
 - All options moved from the tray into a Settings window (⚙ in the strip, tray "Settings…"). Tray keeps quick actions only.
 - `settings.appearance` {theme, accent, opacity, fontSize, width, position, bubbleShape, bubbleSize}; applied via nativeTheme, win.setOpacity, CSS vars, and corner snapping (`placeStrip`).
 - Also `settings.sound`, `settings.idleMin` (default idle for new threads).
+
+### 2026-12-21 — Thread states: Auto vs manual; detail view redesign; README screenshots
+- Events may carry `state`; `t.autoState` keeps the watcher's latest, `t.stateLocked` is set when the user picks a state by hand (dropdown, "Auto" unlocks). Manual Done mutes bells for that thread.
+- `rungAt` (red highlight) is set only by needs-you/failed and cleared by running/done events or by clicking the name (`seen`). `load()` clears it on done/changed threads (fixes stale "still pending" threads).
+- Claude hooks now send UserPromptSubmit and PostToolUse (running, info, no create) so a thread leaves "waiting" when work resumes.
+- Detail view: State dropdown, Linked to (↗/📎), "⏱ Still on it" (was "touch": resets idle timer).
+- `scripts/screenshots.js` (+ `demo-preload.js`, `hero.html`) renders `docs/screenshots/*.png` from the real UI with demo data: `./node_modules/.bin/electron scripts/screenshots.js`.
+

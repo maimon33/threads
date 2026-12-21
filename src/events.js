@@ -5,6 +5,8 @@
 //   key     stable id of the thing being watched ("term:ttys003:4242", "tab:17", "shell:/dev/ttys003")
 //   level   one of LEVELS. "info" is recorded but never rings.
 //   create  make a thread for this key if none exists (otherwise events for unknown keys are dropped)
+//   state   optional: what the watcher thinks the thread's state is now (running, waiting, parked, done).
+//           Applied unless the user picked a state by hand (thread.stateLocked).
 //   focus   how to jump back: { app: {name, bundle} } or { tab: {tabId, windowId} }
 
 const LEVELS = ['info', 'changed', 'done', 'failed', 'needs-you'];
@@ -32,15 +34,21 @@ function applyEvent(threads, ev, settings = {}, now = Date.now(), makeThread) {
   if (ev.focus) t.focus = ev.focus;
   t.touchedAt = now;
   t.events = [{ at: now, kind: ev.kind, level: ev.level, message: ev.message }, ...(t.events || [])].slice(0, KEEP_EVENTS);
+  const urgent = ev.level === 'needs-you' || ev.level === 'failed';
+  const auto = ev.state || (urgent ? 'waiting' : null);
+  if (auto) t.autoState = auto;
+  if (auto && !t.stateLocked) t.state = auto;
+  // The red "needs you" highlight is only for urgent events; anything that says the thread moved on clears it.
+  if (urgent) t.rungAt = now;
+  else if (ev.state === 'running' || ev.state === 'done' || ev.level === 'done') t.rungAt = null;
   if (ev.level === 'info') return { thread: t, bell: null };
 
   t.level = ev.level;
-  if (ev.level === 'needs-you' || ev.level === 'failed') t.state = 'waiting';
-  const muted = t.mute?.includes(ev.kind) || t.state === 'done';
+  const muted = t.mute?.includes(ev.kind) || (t.stateLocked && t.state === 'done');
   if (muted) return { thread: t, bell: null };
 
-  const grouped = t.rungAt != null && now - t.rungAt < GROUP_MS;
-  t.rungAt = now;
+  const grouped = t.lastBellAt != null && now - t.lastBellAt < GROUP_MS;
+  t.lastBellAt = now;
   if (grouped) return { thread: t, bell: null };
   return { thread: t, bell: { level: ev.level, silent: inQuietHours(settings.quietHours, new Date(now)) } };
 }

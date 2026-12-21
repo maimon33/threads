@@ -43,3 +43,26 @@ test('quiet hours wrap past midnight and make the bell silent', () => {
   const at = new Date(2026, 0, 1, 23, 0).getTime();
   assert.strictEqual(applyEvent([], ev(), { quietHours: q }, at, newThread).bell.silent, true);
 });
+
+test('watcher states apply until the user picks one by hand', () => {
+  const threads = [];
+  const { thread } = applyEvent(threads, ev({ level: 'needs-you', state: 'waiting' }), {}, 0, newThread);
+  assert.strictEqual(thread.state, 'waiting');
+  assert.ok(thread.rungAt !== null);
+  applyEvent(threads, ev({ level: 'info', state: 'running' }), {}, 20_000, newThread);
+  assert.strictEqual(thread.state, 'running');
+  assert.strictEqual(thread.rungAt, null, 'moving on clears the needs-you highlight');
+  thread.state = 'parked';
+  thread.stateLocked = true;
+  applyEvent(threads, ev({ level: 'done', state: 'done' }), {}, 40_000, newThread);
+  assert.strictEqual(thread.state, 'parked');
+  assert.strictEqual(thread.autoState, 'done');
+});
+
+test('done events ring but do not leave a red highlight', () => {
+  const threads = [];
+  const { thread, bell } = applyEvent(threads, ev({ level: 'done', state: 'done' }), {}, 0, newThread);
+  assert.ok(bell);
+  assert.strictEqual(thread.rungAt == null, true);
+  assert.strictEqual(thread.state, 'done');
+});

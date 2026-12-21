@@ -50,10 +50,12 @@ test('claude-hook pins on SessionStart and rings on Notification', () => withSer
   });
   await hook({ hook_event_name: 'SessionStart' });
   await hook({ hook_event_name: 'Notification', message: 'Claude needs your permission to use Bash' });
+  await hook({ hook_event_name: 'PostToolUse' });
   await hook({ hook_event_name: 'PreToolUse' });
-  assert.deepStrictEqual(events.map(e => `${e.kind}:${e.level}:${e.title}`), ['pin:info:Claude: api', 'agent:needs-you:Claude: api']);
+  assert.deepStrictEqual(events.map(e => `${e.kind}:${e.level}:${e.state}:${e.title}`), ['pin:info:running:Claude: api', 'agent:needs-you:waiting:Claude: api', 'agent:info:running:Claude: api']);
   assert.strictEqual(events[1].message, 'Claude needs your permission to use Bash');
-  assert.ok(events.every(e => e.create && e.key === events[0].key));
+  assert.ok(events.every(e => e.key === events[0].key));
+  assert.deepStrictEqual(events.map(e => e.create), [true, true, false]);
 }));
 
 test('install-claude-hooks keeps existing hooks and is idempotent', async () => {
@@ -70,6 +72,7 @@ test('install-claude-hooks keeps existing hooks and is idempotent', async () => 
   assert.strictEqual(s.hooks.Stop.length, 2);
   assert.strictEqual(s.hooks.Stop[0].hooks[0].command, 'mine');
   assert.strictEqual(s.hooks.SessionStart.length, 1);
+  assert.strictEqual(s.hooks.PostToolUse.length, 1);
   assert.ok(fs.existsSync(`${file}.threads-backup`));
   await new Promise(res => execFile(process.execPath, [cli, 'uninstall-claude-hooks'], { env: { ...process.env, HOME: home } }, res));
   const after = JSON.parse(fs.readFileSync(file, 'utf8'));

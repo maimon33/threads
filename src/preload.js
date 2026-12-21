@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('threads', {
   add: line => ipcRenderer.send('add', line),
   setState: (id, state, note) => ipcRenderer.send('state', id, state, note),
   touch: id => ipcRenderer.send('touch', id),
+  seen: id => ipcRenderer.send('seen', id),
   remove: id => ipcRenderer.send('remove', id),
   move: (id, dir) => ipcRenderer.send('move', id, dir),
   link: id => ipcRenderer.send('link', id),
