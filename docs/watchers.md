@@ -56,6 +56,18 @@ This adds `threads claude-hook` to `~/.claude/settings.json` for SessionStart, N
 
 Any script can do the same: `threads event --key mything --level failed --message "backup failed" --create`.
 
+### Start a terminal or Claude Code from a thread
+
+Expand a thread and choose **▶ Terminal** or **▶ Claude Code**. Give it a command (or a prompt) and a folder. On macOS it opens in iTerm2 or Terminal, whichever you used last; on Linux in `x-terminal-emulator` or `xterm`. Windows is not supported yet.
+
+- The command runs through `threads run '<command>'`, so all the detectors above apply, and your aliases and pipes work. The tab stays open as a normal shell.
+- The shell hook is on in that tab, even if it isn't in your `~/.zshrc` or `~/.bashrc`. Other shells get the first command only.
+- Claude Code gets the Threads hooks for that session, even if you haven't run `install-claude-hooks`. If you start Claude with an alias, set it in ⚙ Settings. After the tab closes, `▶` resumes the same session.
+- Everything started in the tab inherits `THREADS_ID` and `THREADS_ITEM`, so events from it reach the right thread. They don't carry over SSH or into containers.
+- The thread shows its most urgent tab: one that needs you or failed makes it *Waiting*, otherwise a running one makes it *Running*.
+
+Only the app can start things. Events sent to the API can't launch anything or change what an item runs.
+
 ## Browser (Chrome, Edge, Brave, Arc)
 
 1. Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked**, and pick the `extension/` folder.
@@ -88,5 +100,7 @@ Any script can do the same: `threads event --key mything --level failed --messag
 { "key": "ci:my-repo", "title": "CI my-repo", "source": "my-script", "kind": "ci", "level": "failed",
   "message": "main is red", "create": true, "focus": { "app": { "name": "Google Chrome" } } }
 ```
+
+`threadId` and `itemId` (from `THREADS_ID` and `THREADS_ITEM`) attach an event to a thread and one of its started tabs, whatever its `key`. `session` tells a terminal tab from a later one with the same TTY.
 
 Optional `"state"` (`running`, `waiting`, `parked`, `done`) tells the thread what it is now. It applies while the thread is on *Auto*; once the user picks a state by hand, events still ring but no longer change it. Without `state`, a `needs-you` or `failed` event sets the thread to waiting.

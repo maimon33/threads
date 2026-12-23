@@ -54,8 +54,9 @@ function startServer({ token, onEvent, ports = PORTS }) {
   return new Promise((resolve, reject) => {
     const tryPort = i => {
       if (i >= ports.length) return reject(new Error('no free port for the Threads event server'));
-      server.once('error', () => tryPort(i + 1));
-      server.listen(ports[i], '127.0.0.1', () => resolve({ port: ports[i], server, sendCommand }));
+      const failed = () => { server.off('listening', ok); tryPort(i + 1); };
+      const ok = () => { server.off('error', failed); resolve({ port: ports[i], server, sendCommand }); };
+      server.once('error', failed).once('listening', ok).listen(ports[i], '127.0.0.1');
     };
     tryPort(0);
   });

@@ -22,7 +22,11 @@
 - `install.sh` / `install.ps1` → source installers (clone or use own checkout, npm ci, `threads` on PATH, launcher, opt-in shell/Claude hooks, `--uninstall`)
 - `scripts/screenshots.js` → regenerates `docs/screenshots/*.png` (README images) offscreen from the real renderer with demo data
 - `docs/INSTALL.md` → install guide and platform notes
-- `docs/SUGGESTIONS.md` → numbered ideas not built yet, starting with Start (open terminals, tabs and apps from a thread)
+- `docs/SUGGESTIONS.md` → numbered ideas, starting with Start (open terminals, tabs and apps from a thread); built ones marked ✅
+- `src/items.js` → a thread's started terminals/agents and how their states combine. Pure, tested.
+- `src/start.js` → writes the launcher script, zsh/bash startup files and Claude settings for a started tab (`<userData>/start/`)
+- `src/shellHooks.js` → shell hook and Claude hook definitions shared by app and CLI; runs the CLI with Electron when there is no Node
+- `src/ttySession.js` → tells a tab from a later one on the same TTY; checks which started tabs are alive
 - `src/settings.html` + `src/settings.js` → Settings window (general, sounds/quiet hours, appearance, pairing); `src/accelerator.js` shared shortcut helpers
 - `assets/trayTemplate*.png` → generated monochrome tray icon
 
@@ -78,3 +82,9 @@
 - Detail view: State dropdown, Linked to (↗/📎), "⏱ Still on it" (was "touch": resets idle timer).
 - `scripts/screenshots.js` (+ `demo-preload.js`, `hero.html`) renders `docs/screenshots/*.png` from the real UI with demo data: `./node_modules/.bin/electron scripts/screenshots.js`.
 
+
+### 2026-12-23 — Start: terminals and Claude Code
+- `t.items[]` + `THREADS_ID`/`THREADS_ITEM` env. Events carry `threadId`/`itemId` (win over `key`) and `session` (TTY session leader, so a reused TTY no longer hits the old thread).
+- zsh: own ZDOTDIR with one `.zshenv` that hands ZDOTDIR back; the command is typed at the first prompt via `zle-line-init` (running it in precmd breaks powerlevel10k instant prompt). bash: `--init-file` + PROMPT_COMMAND.
+- API events must never set an item's command/cwd/type (tested).
+- Fixed: `startServer` reported the first port even when it was taken.

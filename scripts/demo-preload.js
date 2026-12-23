@@ -2,7 +2,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 const demo = ipcRenderer.sendSync('demo-data');
 const noop = () => {};
-const API = ['add', 'setState', 'touch', 'seen', 'remove', 'move', 'link', 'jump', 'mute', 'onHotkey', 'recordHotkey', 'setHotkey', 'onOfferLogin', 'answerLogin', 'pinTab', 'rename', 'openSettings', 'getSettings', 'setSetting', 'copy', 'onAppearance', 'hide', 'expand', 'onMode', 'onThreads', 'onCapture'];
+const API = ['add', 'setState', 'touch', 'seen', 'remove', 'move', 'link', 'jump', 'startDefaults', 'startItem', 'chooseFolder', 'openItem', 'removeItem', 'mute', 'onHotkey', 'recordHotkey', 'setHotkey', 'onOfferLogin', 'answerLogin', 'pinTab', 'rename', 'openSettings', 'getSettings', 'setSetting', 'copy', 'onAppearance', 'hide', 'expand', 'onMode', 'onThreads', 'onCapture'];
 contextBridge.exposeInMainWorld('threads', {
   ...Object.fromEntries(API.map(k => [k, noop])),
   onThreads: fn => setTimeout(() => fn(demo.threads)),

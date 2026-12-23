@@ -17,6 +17,7 @@ function fillAppearance(a) {
   $('hotkey').textContent = Accel.pretty(s.hotkey);
   $('login').checked = s.login;
   $('idleMin').value = s.idleMin;
+  $('claudeCommand').value = s.claudeCommand;
   $('sound').checked = s.sound;
   $('quiet').checked = !!s.quietHours;
   $('quietStart').value = s.quietHours?.start || '22:00';
@@ -39,6 +40,7 @@ $('reset').onclick = () => {
 };
 $('login').onchange = () => api.setSetting('login', $('login').checked);
 $('sound').onchange = () => api.setSetting('sound', $('sound').checked);
+$('claudeCommand').onchange = () => api.setSetting('claudeCommand', $('claudeCommand').value.trim() || 'claude');
 $('idleMin').onchange = () => { const n = Number($('idleMin').value); if (n >= 1) api.setSetting('idleMin', n); };
 const saveQuiet = () => api.setSetting('quietHours', $('quiet').checked ? { start: $('quietStart').value, end: $('quietEnd').value } : null);
 for (const id of ['quiet', 'quietStart', 'quietEnd']) $(id).onchange = saveQuiet;

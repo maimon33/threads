@@ -78,3 +78,11 @@ test('install-claude-hooks keeps existing hooks and is idempotent', async () => 
   const after = JSON.parse(fs.readFileSync(file, 'utf8'));
   assert.deepStrictEqual(after.hooks, { Stop: [{ hooks: [{ type: 'command', command: 'mine' }] }] });
 });
+
+test('reports the port it really got when the first is taken', async () => {
+  const opts = { token: 't', onEvent: () => null, ports: [47391, 47392] };
+  const a = await startServer(opts), b = await startServer(opts);
+  assert.deepStrictEqual([a.port, b.port], [47391, b.server.address().port]);
+  assert.strictEqual(b.port, 47392);
+  a.server.close(); b.server.close();
+});

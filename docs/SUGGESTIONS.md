@@ -1,12 +1,14 @@
 # Suggestions
 
-Ideas for Threads that are not built yet. Nothing here is a commitment. Each idea has a number so it can be picked, dropped or discussed by number. Sizes are rough: **S** is a small change, **M** touches several parts, **L** is a feature of its own.
+Ideas for Threads. Nothing here is a commitment, and what is built is marked ✅. Each idea has a number so it can be picked, dropped or discussed by number. Sizes are rough: **S** is a small change, **M** touches several parts, **L** is a feature of its own.
 
 The first topic is **Start**. Add new topics below it.
 
 ## Start: open things from inside a thread
 
-Today a thread is linked to something that is already open. You pin a terminal tab, pin a browser tab, or link the app you were just in. Threads only knows what happened after that moment, and only for that one thing.
+**Built so far:** terminals and Claude Code (F1, 1, 2 and 8). See [watchers.md](watchers.md#start-a-terminal-or-claude-code-from-a-thread). Browser tabs and apps are not built.
+
+Without Start, a thread is linked to something that is already open. You pin a terminal tab, pin a browser tab, or link the app you were just in. Threads only knows what happened after that moment, and only for that one thing.
 
 With Start, the thread opens the thing itself. It knows what was opened, which thread it belongs to, and everything it reports from its first second.
 
@@ -26,7 +28,7 @@ With Start, the thread opens the thing itself. It knows what was opened, which t
 
 4. If something was closed, its **↗** becomes **▶** and opens it again.
 
-It should also work from the capture line (`ship the fix #start npm run dev`) and from a terminal (`threads start --thread "ship the fix" -- npm run dev`).
+It also works from the capture line: `ship the fix #start npm run dev`.
 
 ### What "complete cover" can mean
 
@@ -42,14 +44,14 @@ Terminal and browser can come close to full cover. For other apps, Start is most
 
 ### How each part could work
 
-**One thread, many items.** A thread holds one `key` and one `focus` today, so it can follow only one thing. Start needs a list of `items` on the thread, each with its type, how to open it, how to focus it, and its last status. Existing threads become threads with one item. The thread shows the most urgent state of its items.
+**One thread, many items.** ✅ A thread has a list of `items`, each with its type, how to open it, how to focus it, and its last status. A pinned tab stays the thread's own link, next to the items. The thread shows the most urgent state of its items.
 
-**Terminal.** Threads asks iTerm2 or Terminal to open a tab running `threads shell --thread <id>`. That starts your normal shell with two additions:
+**Terminal.** ✅ Threads asks iTerm2 or Terminal to open a tab and run a small script it wrote for that item. The script starts your normal shell with two additions:
 
 - `THREADS_ID` in the environment. Every program started there inherits it, and the `threads` CLI and Claude Code hook send it along, so events reach the right thread without guessing from the tab.
 - The shell hook, already loaded. No line in `~/.zshrc` needed for tabs started this way.
 
-`threads watch` can wrap a single command for the finer detectors (prompts, errors, tests). iTerm2 marks its AppleScript support as deprecated but still fixes it, and it is already what tab pinning uses ([iTerm2 docs](https://iterm2.com/3.4/documentation-scripting.html)).
+The first command goes through `threads run`, for the finer detectors (prompts, errors, tests). iTerm2 marks its AppleScript support as deprecated but still fixes it, and it is already what tab pinning uses ([iTerm2 docs](https://iterm2.com/3.4/documentation-scripting.html)).
 
 **Browser tab.** The app sends the extension a new `open-tab` command over the channel that already carries `focus-tab`. The extension opens the tab, pins it to the thread, and only then loads the URL, so the first load is covered. Chrome reports which tab a new tab was opened from ([`onCreatedNavigationTarget`](https://developer.chrome.com/docs/extensions/reference/api/webNavigation)), so child tabs can follow. If the extension isn't connected, open the URL in the default browser and say that it isn't being watched.
 
@@ -59,11 +61,11 @@ Terminal and browser can come close to full cover. For other apps, Start is most
 
 ### Fix first
 
-These are problems in the current code that Start would run into. Each is worth fixing even without Start.
+These are problems that Start runs into. Each is worth fixing even without Start.
 
 | # | Problem | Size |
 |---|---|---|
-| F1 | **Reused terminal tabs mix threads up.** Threads are keyed by TTY (`shell:/dev/ttys003`), and macOS hands the same TTY to a later tab. The new tab's events then land on the old thread, under the old title. | S |
+| F1 ✅ | **Reused terminal tabs mix threads up.** Threads are keyed by TTY (`shell:/dev/ttys003`), and macOS hands the same TTY to a later tab. The new tab's events then land on the old thread, under the old title. | S |
 | F2 | **Two browsers share one command queue.** With the extension in both Chrome and Edge, "jump to tab" goes to whichever asked last, which may be the wrong browser. Each browser needs its own id. | S |
 | F3 | **Pinned tabs don't survive a browser restart.** Pins are stored by tab id, and Chrome's tab ids only last for one session. Match by URL after a restart. | S |
 | F4 | **`#url` does nothing.** It is saved on the thread but never opened or watched. Start is its natural home. | S |
@@ -74,8 +76,8 @@ These are problems in the current code that Start would run into. Each is worth 
 
 | # | Idea | Size |
 |---|---|---|
-| 1 | **Several items per thread**, each with a status and a jump button. Everything below needs this. | M |
-| 2 | **Start a terminal**, covered from its first command. | M |
+| 1 ✅ | **Several items per thread**, each with a status and a jump button. Everything below needs this. | M |
+| 2 ✅ | **Start a terminal**, covered from its first command. | M |
 | 3 | **Start a browser tab**, covered from its first load. | M |
 | 4 | **Start an app, file or project** (for example, a folder in VS Code). | S |
 
@@ -86,7 +88,7 @@ These are problems in the current code that Start would run into. Each is worth 
 | 5 | **Follow child tabs.** A tab opened from a started tab joins the thread, with an easy way to remove it. | S |
 | 6 | **Catch links opened from a terminal.** Set `BROWSER` in started terminals, so tools that respect it open pages in the thread. Programs that call macOS `open` directly would not be caught. | S |
 | 7 | **One browser tab group per thread**, named after it, so the browser matches your list. | S |
-| 8 | **Start an agent.** "Start Claude Code here with this prompt" as its own choice, with the thread title as the first draft of the prompt. | S |
+| 8 ✅ | **Start an agent.** "Start Claude Code here with this prompt" as its own choice. | S |
 | 9 | **More terminals**: Ghostty, WezTerm, Warp, VS Code's terminal, tmux, and Windows Terminal. | M |
 | 10 | **Cover inside SSH and containers**, by sending events back through the SSH connection. | L |
 
@@ -110,16 +112,16 @@ These are problems in the current code that Start would run into. Each is worth 
 
 ### Suggested order
 
-1. **F1, F2 and idea 1.** Not much to see, but everything else depends on them.
-2. **Ideas 2 and 8.** Terminals and agents are where full cover is most reachable and where waiting costs the most.
-3. **Ideas 3 and 5**, with F3 and F4.
+1. ✅ **F1 and idea 1.** Not much to see, but everything else depends on them.
+2. ✅ **Ideas 2 and 8.** Terminals and agents are where full cover is most reachable and where waiting costs the most.
+3. **Ideas 3 and 5**, with F2, F3 and F4.
 4. **Ideas 4 and 14**, which complete the ▶ Start menu.
 5. **Ideas 11 and 15**, once single starts feel right.
 
 ### Open questions
 
-1. Should Start open a new tab in the current terminal window, or a new window for each thread?
-2. When a thread has several items and one fails, should the whole thread turn to Waiting, or only that item?
+1. Should Start open a new tab in the current terminal window, or a new window for each thread? Today it is a tab in iTerm2 and a window in Terminal.
+2. When a thread has several items and one fails, should the whole thread turn to Waiting, or only that item? Today the whole thread does.
 3. Should child tabs join on their own, or ask the first time?
 
 ## Other ideas

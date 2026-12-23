@@ -7,6 +7,11 @@ module.exports = {
   create: ({ silence = 300 }) => {
     let firedFor = null;
     return {
+      onOutput() {
+        if (firedFor === null) return;
+        firedFor = null;
+        return [{ level: 'info', state: 'running', message: 'output again' }];
+      },
       onTick(ctx) {
         const quiet = ctx.now - ctx.lastOutputAt;
         if (quiet < silence * 1000 || firedFor === ctx.lastOutputAt) return;
