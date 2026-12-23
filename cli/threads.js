@@ -9,6 +9,11 @@ const { createRunner } = require('./runner');
 const { fmtDuration } = require('./util');
 const detectors = require('./detectors');
 
+// The Mac app's bin/threads wrapper runs this file inside Electron; anything we start must not inherit that mode.
+delete process.env.ELECTRON_RUN_AS_NODE;
+const SELF = process.env.THREADS_BIN ? JSON.stringify(process.env.THREADS_BIN) : `${JSON.stringify(process.execPath)} ${JSON.stringify(__filename)}`;
+const isClaudeHook = h => /threads(\.js)?"? claude-hook/.test(h.command);
+
 const HELP = `threads — send terminal activity to the Threads app
 
   threads watch [options] -- <command...>   run a command and ring on exit, prompts, errors, tests, stalls
@@ -176,8 +181,7 @@ async function pin(args) {
 }
 
 function shellInit([shell = path.basename(process.env.SHELL || 'zsh')]) {
-  const run = `${JSON.stringify(process.execPath)} ${JSON.stringify(__filename)}`;
-  const send = (ttyExpr, bg) => `${run} event --source shell --kind exit --key "shell:${ttyExpr}" --title "$_threads_cmd" --exit $code --duration $d >/dev/null 2>&1 ${bg}`;
+  const send = (ttyExpr, bg) => `${SELF} event --source shell --kind exit --key "shell:${ttyExpr}" --title "$_threads_cmd" --exit $code --duration $d >/dev/null 2>&1 ${bg}`;
   if (shell === 'zsh') {
     console.log(`zmodload zsh/datetime
 _threads_preexec() { _threads_cmd="$1"; _threads_start=$EPOCHSECONDS; }
@@ -187,7 +191,7 @@ _threads_precmd() {
   (( d >= \${THREADS_MIN_SECONDS:-10} )) && ${send('$TTY', '&!')}
 }
 autoload -Uz add-zsh-hook; add-zsh-hook preexec _threads_preexec; add-zsh-hook precmd _threads_precmd
-threads() { ${run} "$@"; }`);
+threads() { ${SELF} "$@"; }`);
   } else if (shell === 'bash') {
     console.log(`_threads_tty=$(tty)
 _threads_preexec() { [[ -n $_threads_start || $BASH_COMMAND == _threads_precmd* ]] && return; _threads_cmd=$BASH_COMMAND; _threads_start=$SECONDS; }
@@ -198,7 +202,7 @@ _threads_precmd() {
 }
 trap '_threads_preexec' DEBUG
 PROMPT_COMMAND="_threads_precmd\${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
-threads() { ${run} "$@"; }`);
+threads() { ${SELF} "$@"; }`);
   } else { console.error('supported shells: zsh, bash'); process.exit(2); }
 }
 
@@ -229,7 +233,7 @@ async function claudeHook() {
 
 function installClaudeHooks() {
   const file = path.join(os.homedir(), '.claude', 'settings.json');
-  const command = `${JSON.stringify(process.execPath)} ${JSON.stringify(__filename)} claude-hook`;
+  const command = `${SELF} claude-hook`;
   let settings = {};
   if (fs.existsSync(file)) {
     settings = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -238,7 +242,7 @@ function installClaudeHooks() {
   settings.hooks ||= {};
   for (const name of Object.keys(CLAUDE_EVENTS)) {
     const groups = settings.hooks[name] ||= [];
-    const already = groups.some(g => g.hooks?.some(h => h.command?.includes('threads.js') && h.command.includes('claude-hook')));
+    const already = groups.some(g => g.hooks?.some(isClaudeHook));
     if (!already) groups.push({ hooks: [{ type: 'command', command }] });
   }
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -252,7 +256,7 @@ function uninstallClaudeHooks() {
   const settings = JSON.parse(fs.readFileSync(file, 'utf8'));
   for (const [name, groups] of Object.entries(settings.hooks || {})) {
     const kept = groups
-      .map(g => ({ ...g, hooks: (g.hooks || []).filter(h => !(h.command?.includes('threads.js') && h.command.includes('claude-hook'))) }))
+      .map(g => ({ ...g, hooks: (g.hooks || []).filter(h => !isClaudeHook(h)) }))
       .filter(g => g.hooks.length);
     if (kept.length) settings.hooks[name] = kept; else delete settings.hooks[name];
   }
