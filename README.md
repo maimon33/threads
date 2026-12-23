@@ -4,7 +4,7 @@ Always-visible working memory for your desktop. See [docs/SPEC.md](docs/SPEC.md)
 
 ![Threads: the strip in dark and light, with one thread expanded, and the collapsed bubble](docs/screenshots/hero.png)
 
-Watch terminals, browser tabs and agents, and get a bell when they finish, fail or need you: [docs/watchers.md](docs/watchers.md). Adding a watcher is one file: [CONTRIBUTING.md](CONTRIBUTING.md).
+Watch terminals, browser tabs and agents, and get a bell when they finish, fail or need you: [docs/watchers.md](docs/watchers.md). Adding a watcher is one file: [CONTRIBUTING.md](CONTRIBUTING.md). Ideas for what comes next: [docs/SUGGESTIONS.md](docs/SUGGESTIONS.md).
 
 ## Install
 

@@ -22,6 +22,7 @@
 - `install.sh` / `install.ps1` → source installers (clone or use own checkout, npm ci, `threads` on PATH, launcher, opt-in shell/Claude hooks, `--uninstall`)
 - `scripts/screenshots.js` → regenerates `docs/screenshots/*.png` (README images) offscreen from the real renderer with demo data
 - `docs/INSTALL.md` → install guide and platform notes
+- `docs/SUGGESTIONS.md` → numbered ideas not built yet, starting with Start (open terminals, tabs and apps from a thread)
 - `src/settings.html` + `src/settings.js` → Settings window (general, sounds/quiet hours, appearance, pairing); `src/accelerator.js` shared shortcut helpers
 - `assets/trayTemplate*.png` → generated monochrome tray icon
 
