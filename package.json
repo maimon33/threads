@@ -8,7 +8,7 @@
     "app": "open -n node_modules/electron/dist/Electron.app --args \"$PWD\"",
     "test": "node --test",
     "dist": "electron-builder --mac --publish never",
-    "dist:unsigned": "electron-builder --mac zip --universal --publish never -c.mac.identity=- -c.mac.hardenedRuntime=false"
+    "dist:unsigned": "electron-builder --mac zip --universal --publish never -c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false"
   },
   "devDependencies": {
     "electron": "^39.0.0",
