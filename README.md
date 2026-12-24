@@ -9,7 +9,11 @@ Watch terminals, browser tabs and agents, and get a bell when they finish, fail 
 ## Install
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/maimon33/threads/main/install.sh | bash     # macOS / Linux
+brew install maimon33/tap/threads     # macOS
+```
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/maimon33/threads/main/install.sh | bash     # Linux, or macOS from source
 ```
 
 ```powershell
