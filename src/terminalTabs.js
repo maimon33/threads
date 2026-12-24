@@ -28,7 +28,7 @@ end repeat` },
   { match: /^terminal$/i, id: 'com.apple.Terminal', name: 'Terminal', paths: [],
     open: line => `do script "${line}"
 activate`,
-    front: 'tell selected tab of front window to return (tty as text) & linefeed & (name of front window as text)',
+    front: 'return (tty of selected tab of front window as text) & linefeed & (name of front window as text)',
     focus: tty => `repeat with w in windows
   repeat with t in tabs of w
     if tty of t is "${tty}" then

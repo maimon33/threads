@@ -7,6 +7,9 @@ const shq = s => `'${String(s).replace(/'/g, `'\\''`)}'`;
 // Runs the CLI from any shell. Inside the app there may be no Node installed, so Electron runs it as Node.
 const selfCommand = () => `${process.versions.electron ? 'env ELECTRON_RUN_AS_NODE=1 ' : ''}${JSON.stringify(process.execPath)} ${JSON.stringify(CLI)}`;
 
+// Arguments that run one line with your aliases. On macOS bash users keep them in .bash_profile, which only a login shell reads.
+const lineArgs = (shell, line, platform = process.platform) => [platform === 'darwin' && /(^|\/)bash$/.test(shell) ? '-lic' : '-ic', line];
+
 function shellInit(shell) {
   const run = selfCommand();
   const send = (ttyExpr, bg) => `${run} event --source shell --kind exit --key "shell:${ttyExpr}" --title "$_threads_cmd" --exit $code --duration $d >/dev/null 2>&1 ${bg}`;
@@ -45,4 +48,4 @@ const CLAUDE_EVENTS = {
 const claudeHookCommand = () => `${selfCommand()} claude-hook`;
 const claudeSettings = () => ({ hooks: Object.fromEntries(Object.keys(CLAUDE_EVENTS).map(name => [name, [{ hooks: [{ type: 'command', command: claudeHookCommand() }] }]])) });
 
-module.exports = { shq, selfCommand, shellInit, CLAUDE_EVENTS, claudeHookCommand, claudeSettings };
+module.exports = { shq, selfCommand, lineArgs, shellInit, CLAUDE_EVENTS, claudeHookCommand, claudeSettings };

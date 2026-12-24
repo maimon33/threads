@@ -41,7 +41,7 @@ ${shellInit('bash')}
 if [ -n "$THREADS_RUN" ]; then
   _threads_run=$THREADS_RUN
   _threads_precmd_first() { [ -z "$_threads_run" ] && return; local c=$_threads_run; unset _threads_run; history -s "$c"; printf '$ %s\\n' "$c"; eval "$c"; }
-  PROMPT_COMMAND="$PROMPT_COMMAND;_threads_precmd_first"
+  PROMPT_COMMAND+=$'\\n_threads_precmd_first' # a newline, since yours may already end in ;
 fi
 unset THREADS_RUN
 `;
@@ -116,4 +116,4 @@ async function openLauncher(file, lastTerminal) {
   return { error: 'No terminal found (tried x-terminal-emulator and xterm)' };
 }
 
-module.exports = { runLine, launcher, writeLauncher, readTab, forget, openLauncher, supported };
+module.exports = { bashrc, runLine, launcher, writeLauncher, readTab, forget, openLauncher, supported };

@@ -9,7 +9,7 @@ const { createRunner } = require('./runner');
 const { fmtDuration } = require('./util');
 const detectors = require('./detectors');
 const { ttySession } = require('../src/ttySession');
-const { shq, shellInit, CLAUDE_EVENTS, claudeHookCommand } = require('../src/shellHooks');
+const { shq, lineArgs, shellInit, CLAUDE_EVENTS, claudeHookCommand } = require('../src/shellHooks');
 
 // Set when the app runs this file with Electron. Commands started from here must not inherit it.
 delete process.env.ELECTRON_RUN_AS_NODE;
@@ -139,7 +139,8 @@ async function watch(args) {
 const run = args => {
   const line = args.join(' ');
   if (!line) { console.error("usage: threads run '<shell line>'"); process.exit(2); }
-  return watchCommand([process.env.SHELL || '/bin/sh', '-ic', line], { title: line });
+  const shell = process.env.SHELL || '/bin/sh';
+  return watchCommand([shell, ...lineArgs(shell, line)], { title: line });
 };
 
 async function watchCommand(cmd, f) {
