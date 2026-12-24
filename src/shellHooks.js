@@ -7,8 +7,13 @@ const shq = s => `'${String(s).replace(/'/g, `'\\''`)}'`;
 // Runs the CLI from any shell. Inside the app there may be no Node installed, so Electron runs it as Node.
 const selfCommand = () => `${process.versions.electron ? 'env ELECTRON_RUN_AS_NODE=1 ' : ''}${JSON.stringify(process.execPath)} ${JSON.stringify(CLI)}`;
 
-// Arguments that run one line with your aliases. On macOS bash users keep them in .bash_profile, which only a login shell reads.
-const lineArgs = (shell, line, platform = process.platform) => [platform === 'darwin' && /(^|\/)bash$/.test(shell) ? '-lic' : '-ic', line];
+// Arguments that run one line with your aliases. In bash we load your startup file silently ourselves (macOS users keep
+// theirs in .bash_profile), so that an error it prints is not taken for the command failing.
+function lineArgs(shell, line, platform = process.platform) {
+  if (!/(^|\/)bash$/.test(shell)) return ['-ic', line];
+  const files = platform === 'darwin' ? '~/.bash_profile ~/.bash_login ~/.profile ~/.bashrc' : '~/.bashrc';
+  return ['--rcfile', '/dev/null', '-ic', `for f in ${files}; do [ -r "$f" ] && { . "$f"; break; }; done >/dev/null 2>&1; unset f\n${line}`];
+}
 
 function shellInit(shell) {
   const run = selfCommand();

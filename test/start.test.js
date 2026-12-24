@@ -21,8 +21,14 @@ for (const own of ['', 'true', 'true;', 'true; ']) {
   });
 }
 
-test('bash on macOS runs a line as a login shell, so .bash_profile aliases work', () => {
-  assert.deepStrictEqual(lineArgs('/bin/bash', 'x', 'darwin'), ['-lic', 'x']);
-  assert.deepStrictEqual(lineArgs('/bin/zsh', 'x', 'darwin'), ['-ic', 'x']);
-  assert.deepStrictEqual(lineArgs('/bin/bash', 'x', 'linux'), ['-ic', 'x']);
-});
+for (const [platform, file] of [['darwin', '.bash_profile'], ['linux', '.bashrc']]) {
+  test(`a line in bash has your aliases, without what ${file} prints`, { skip: !hasBash }, () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'threads-test-'));
+    fs.writeFileSync(path.join(home, file), "echo 'error: noisy startup'; echo 'error: noisy' >&2; alias hey='echo aliased'\n");
+    const r = spawnSync('bash', lineArgs('/bin/bash', 'hey "it\'s" | cat; exit 3', platform), { encoding: 'utf8', env: { ...process.env, HOME: home } });
+    assert.strictEqual(r.stdout, "aliased it's\n");
+    assert.doesNotMatch(r.stderr, /noisy/);
+    assert.strictEqual(r.status, 3);
+    fs.rmSync(home, { recursive: true });
+  });
+}
