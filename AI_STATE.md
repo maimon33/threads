@@ -21,6 +21,9 @@
 - `src/terminalTabs.js` → macOS AppleScript for iTerm2/Terminal: read the front tab's TTY, focus a tab by TTY
 - `install.sh` / `install.ps1` → source installers (clone or use own checkout, npm ci, `threads` on PATH, launcher, opt-in shell/Claude hooks, `--uninstall`)
 - `scripts/screenshots.js` → regenerates `docs/screenshots/*.png` (README images) offscreen from the real renderer with demo data
+- `package.json` `build` + `build/` → electron-builder config for the Mac app (universal dmg + pkg), icon, entitlements, pkg postinstall, Homebrew templates (`build/formula.rb` for unsigned builds, `build/cask.rb` for signed)
+- `build/threads` → `threads` command inside the Mac app; runs the CLI in Electron's Node mode, so users need no Node
+- `.github/workflows/release.yml` + `docs/RELEASING.md` → release on a `v*` tag: an unsigned zip for the Homebrew formula, or a signed dmg and pkg once the Apple secrets exist
 - `docs/INSTALL.md` → install guide and platform notes
 - `src/settings.html` + `src/settings.js` → Settings window (general, sounds/quiet hours, appearance, pairing); `src/accelerator.js` shared shortcut helpers
 - `assets/trayTemplate*.png` → generated monochrome tray icon
@@ -77,3 +80,14 @@
 - Detail view: State dropdown, Linked to (↗/📎), "⏱ Still on it" (was "touch": resets idle timer).
 - `scripts/screenshots.js` (+ `demo-preload.js`, `hero.html`) renders `docs/screenshots/*.png` from the real UI with demo data: `./node_modules/.bin/electron scripts/screenshots.js`.
 
+### 2026-12-23 — Mac app packaging
+- electron-builder makes a universal dmg and pkg. Outside the App Store: Developer ID + notarization. No signed build exists yet; it needs the Apple secrets in `docs/RELEASING.md`.
+- `build.productName` is "Threads", but the top-level `name` must stay `threads` (no top-level `productName`): Electron derives the userData folder from it, and the CLI looks there.
+- Hardened runtime needs the `apple-events` entitlement and `NSAppleEventsUsageDescription`, or tab pinning and focusing stop working.
+- `THREADS_BIN` (set by `build/threads`) is what the shell and Claude hooks call in the packaged app.
+- Follow-up: after the first signed release, add the cask to `maimon33/homebrew-tap` and switch README, INSTALL.md and maimons.dev/threads.html to it.
+
+### 2026-12-24 — Homebrew without Apple signing
+- Assi put Apple signing off until later. Until then Homebrew uses a formula, because a cask quarantines the app and macOS blocks it. dmg and pkg wait for signing.
+- The formula keeps the zip packed until `post_install_steps`: Homebrew rewrites library ids in the keg and fails on Electron's framework.
+- The app lives in Homebrew's folder, not /Applications. Start at login after `brew upgrade` is untested there.
