@@ -1,15 +1,24 @@
 # Releasing the Mac app
 
-Pushing a tag `vX.Y.Z` that matches `package.json` runs `.github/workflows/release.yml`. It builds a universal (Apple silicon + Intel) `Threads-X.Y.Z.dmg` and `.pkg`, signs and notarizes them, checks that Gatekeeper accepts them, and publishes a GitHub release. It fails instead of publishing anything unsigned.
+Pushing a tag `vX.Y.Z` that matches `package.json` runs `.github/workflows/release.yml` and publishes a GitHub release.
 
 ```bash
 npm version patch
 git push --follow-tags
 ```
 
-Then copy the cask from the run's summary page to `Casks/threads.rb` in [homebrew-tap](https://github.com/maimon33/homebrew-tap). Users install with `brew install --cask maimon33/tap/threads`.
+Then copy the Homebrew file from the run's summary page to [homebrew-tap](https://github.com/maimon33/homebrew-tap). Users install with `brew install maimon33/tap/threads`.
 
-## One-time setup
+| | Without the Apple secrets | With the Apple secrets |
+|---|---|---|
+| Release files | `Threads-X.Y.Z.zip`, for Homebrew only | signed and notarized `.dmg` and `.pkg` |
+| Homebrew | formula (`build/formula.rb`) | cask (`build/cask.rb`) |
+
+macOS only checks downloads marked as quarantined. Browsers and Homebrew casks add that mark, so an unsigned dmg, pkg or cask is blocked until the user allows it in System Settings → Privacy & Security. Homebrew formulas don't add it, so the formula opens normally. When you switch to the cask, delete the formula from the tap.
+
+An unsigned app has no stable identity, so macOS can ask again for permissions such as Accessibility after each update.
+
+## Signing: one-time setup
 
 You need a paid [Apple Developer Program](https://developer.apple.com/programs/) membership, and must be its Account Holder.
 
@@ -31,10 +40,10 @@ You need a paid [Apple Developer Program](https://developer.apple.com/programs/)
 
 Keep the `.p12` and `.p8` files out of the repo.
 
-## Local test build
+## Local build
 
-No Apple account needed. macOS blocks this build on other Macs.
+No Apple account needed. Add `-c.mac.identity=- -c.mac.hardenedRuntime=false` after `npm run dist --` to build the dmg and pkg instead.
 
 ```bash
-npm run dist -- -c.mac.identity=- -c.mac.hardenedRuntime=false
+npm run dist:unsigned
 ```
