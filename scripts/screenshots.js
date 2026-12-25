@@ -14,7 +14,12 @@ const THREADS = [
   { id: '1', title: 'Claude: payments-service', state: 'waiting', autoState: 'waiting', level: 'needs-you', rungAt: min(1), touchedAt: min(1), idleMin: 25,
     focus: { app: { name: 'iTerm' }, tty: '/dev/ttys004' }, events: [{ at: min(1), kind: 'agent', level: 'needs-you', message: 'Claude needs your permission to use Bash' }] },
   { id: '2', title: 'Deploy api to staging', state: 'running', autoState: 'running', touchedAt: min(3), idleMin: 25,
-    focus: { app: { name: 'iTerm' }, tty: '/dev/ttys002' }, events: [{ at: min(3), kind: 'progress', level: 'info', message: 'rolling out 3/5 pods' }] },
+    focus: { app: { name: 'iTerm' }, tty: '/dev/ttys002' }, events: [{ at: min(3), kind: 'progress', level: 'info', message: 'rolling out 3/5 pods' }],
+    items: [
+      { id: 'a', type: 'terminal', command: 'npm run dev', cwd: '~/api', open: true, state: 'running', message: 'started', at: min(12) },
+      { id: 'b', type: 'agent', command: 'watch the rollout', cwd: '~/api', open: true, state: 'waiting', message: 'Claude finished, your turn', at: min(2) },
+      { id: 'c', type: 'terminal', command: 'npm test', cwd: '~/api', open: false, state: null, message: 'closed', at: min(30) },
+    ] },
   { id: '3', title: 'PR #482: rate limiter', state: 'waiting', autoState: 'waiting', level: 'done', touchedAt: min(12), idleMin: 25,
     focus: { tab: { tabId: 1 } }, events: [{ at: min(12), kind: 'ci', level: 'done', message: 'CI/deploy passed' }] },
   { id: '4', title: 'npm test (web)', state: 'done', autoState: 'done', level: 'done', touchedAt: min(18), idleMin: 25,
@@ -32,7 +37,7 @@ const shots = [
 let current;
 ipcMain.on('demo-data', e => {
   e.returnValue = { threads: current.threads || THREADS, appearance: APPEARANCE, mode: current.mode,
-    settings: { appearance: APPEARANCE, hotkey: 'CommandOrControl+Shift+Space', login: false, sound: true, idleMin: 25,
+    settings: { appearance: APPEARANCE, hotkey: 'CommandOrControl+Shift+Space', login: false, sound: true, idleMin: 25, claudeCommand: 'claude',
       quietHours: { start: '22:00', end: '08:00' }, pairing: '47321:3f9c…e1a7' } };
 });
 

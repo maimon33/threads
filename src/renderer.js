@@ -30,6 +30,49 @@ function askNote(li, t) {
   input.focus();
 }
 
+const START = {
+  terminal: { icon: '⌨', name: 'Terminal', placeholder: 'Command, or empty for a shell', tip: 'Open a terminal tab that belongs to this thread, and run a command in it' },
+  agent: { icon: '✳', name: 'Claude Code', placeholder: 'Prompt (optional)', tip: 'Open Claude Code in a terminal tab that belongs to this thread' },
+};
+const ITEM_STATES = { running: 'running', waiting: 'your turn', done: 'finished', failed: 'failed', 'needs-you': 'needs you' };
+
+async function startForm(t, type, group) {
+  editing = true;
+  const { cwd } = await api.startDefaults(t.id);
+  const command = el('input', { placeholder: START[type].placeholder, spellcheck: false });
+  const folder = el('input', { value: cwd, title: 'Folder to start in', spellcheck: false });
+  const error = el('div', { className: 'event lvl-failed' });
+  const close = () => { editing = false; render(last); };
+  const go = async () => {
+    const r = await api.startItem(t.id, { type, command: command.value, cwd: folder.value });
+    if (r.error) error.textContent = r.error; else close();
+  };
+  const button = (text, tip, onclick) => Object.assign(el('button', { textContent: text, title: tip }), { onclick });
+  const form = el('div', { className: 'start-form' }, command,
+    el('div', { className: 'group' }, folder, button('📁', 'Choose a folder', async () => { folder.value = await api.chooseFolder(folder.value) || folder.value; })),
+    el('div', { className: 'group' }, button(`▶ ${START[type].name}`, 'Start it (Enter)', go), button('Cancel', 'Esc', close)), error);
+  form.onkeydown = e => {
+    if (e.key === 'Enter' && e.target.tagName === 'INPUT') go();
+    if (e.key === 'Escape') close();
+  };
+  group.replaceWith(form);
+  command.focus();
+}
+
+function itemRow(t, item) {
+  const state = item.open ? ITEM_STATES[item.state] || item.message : item.message;
+  const dot = el('span', { className: 'dot' });
+  const color = { 'needs-you': 'lvl-needs-you', failed: 'lvl-failed', running: 'running', waiting: 'waiting' }[item.state] || 'done';
+  dot.style.background = `var(--${color})`;
+  const name = item.command || START[item.type].name;
+  const open = el('button', { textContent: item.open ? '↗' : '▶', title: item.open ? 'Go to this tab' : item.session ? 'Resume this Claude Code session in a new tab' : 'Open it again in a new tab' });
+  open.onclick = () => api.openItem(t.id, item.id);
+  const drop = el('button', { textContent: '✕', title: "Take it off this thread (doesn't close the tab)" });
+  drop.onclick = () => api.removeItem(t.id, item.id);
+  return el('div', { className: 'item', title: `${START[item.type].name} in ${item.cwd}\n${item.message} · ${ago(Date.now() - item.at)}` },
+    dot, el('span', { className: 'name', textContent: `${START[item.type].icon} ${name}` }), el('span', { className: 'hint', textContent: state }), open, drop);
+}
+
 const expanded = new Set();
 let editing = false, clickTimer;
 
@@ -103,6 +146,11 @@ function render(threads) {
     else linkGroup.append(el('span', { className: 'hint', textContent: 'nothing yet' }));
     linkGroup.append(btn('📎', 'Link this thread to the app you were in last', () => api.link(t.id)));
     details.append(linkGroup);
+
+    for (const item of t.items || []) details.append(itemRow(t, item));
+    const startGroup = el('div', { className: 'group' }, label('Start'));
+    for (const type of Object.keys(START)) startGroup.append(btn(`▶ ${START[type].name}`, START[type].tip, () => startForm(t, type, startGroup)));
+    details.append(startGroup);
 
     details.append(el('div', { className: 'group' },
       btn('⏱ Still on it', `Reset the idle timer: it rings again after ${t.idleMin} minutes without activity`, () => api.touch(t.id)),

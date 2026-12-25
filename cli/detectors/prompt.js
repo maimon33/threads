@@ -15,7 +15,11 @@ module.exports = {
   create: () => {
     let fired = false;
     return {
-      onOutput: () => { fired = false; },
+      onOutput() {
+        if (!fired) return;
+        fired = false;
+        return [{ level: 'info', state: 'running', message: 'running again' }];
+      },
       onTick(ctx) {
         if (fired || ctx.now - ctx.lastOutputAt < SETTLE_MS) return;
         const line = ctx.lastLine.trim() || ctx.recentLines.slice(-3).join('\n');

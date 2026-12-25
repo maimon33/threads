@@ -3,13 +3,15 @@ const DEFAULT_IDLE_MIN = 25;
 
 function parseCapture(line, idleMin = DEFAULT_IDLE_MIN) {
   const t = { pid: null, url: null, idleMin };
+  const start = line.match(/#start(?:\s+(.*))?$/);
   const title = line
+    .replace(/#start(\s.*)?$/, '')
     .replace(/#pid\s+(\d+)/, (_, v) => { t.pid = Number(v); return ''; })
     .replace(/#url\s+(\S+)/, (_, v) => { t.url = v; return ''; })
     .replace(/#idle\s+(\d+)/, (_, v) => { t.idleMin = Number(v); return ''; })
     .replace(/\s+/g, ' ')
     .trim();
-  return { ...t, title };
+  return { ...t, title: title || start?.[1]?.trim() || '', ...(start && { start: (start[1] || '').trim() }) };
 }
 
 function newThread(line, now = Date.now(), idleMin) {

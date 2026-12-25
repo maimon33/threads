@@ -8,10 +8,12 @@ const { readConnection } = require('../src/connection');
 const { createRunner } = require('./runner');
 const { fmtDuration } = require('./util');
 const detectors = require('./detectors');
+const { ttySession } = require('../src/ttySession');
+const { shq, lineArgs, shellInit, CLAUDE_EVENTS, claudeHookCommand } = require('../src/shellHooks');
 
-// The Mac app's bin/threads wrapper runs this file inside Electron; anything we start must not inherit that mode.
+// Set when the app runs this file with Electron. Commands started from here must not inherit it.
 delete process.env.ELECTRON_RUN_AS_NODE;
-const SELF = process.env.THREADS_BIN ? JSON.stringify(process.env.THREADS_BIN) : `${JSON.stringify(process.execPath)} ${JSON.stringify(__filename)}`;
+
 const isClaudeHook = h => /threads(\.js)?"? claude-hook/.test(h.command);
 
 const HELP = `threads — send terminal activity to the Threads app
@@ -22,6 +24,7 @@ const HELP = `threads — send terminal activity to the Threads app
       --silence SEC      ring after SEC seconds without output (default 300)
       --max-mem MB       ring when the process tree uses more memory (default 4096)
       --off ID           turn a detector off (repeatable; see "threads detectors")
+  threads run '<shell line>'                like watch, for a whole shell line with your aliases and pipes
   threads pin [title]                       pin this terminal tab; with the shell hook, long commands here ring
   threads event --key K --level L [--title T] [--message M] [--kind K] [--create] [--exit CODE --duration SEC] [--stdin]
   threads shell-init zsh|bash               print the shell hook; add  eval "$(threads shell-init zsh)"  to ~/.zshrc
@@ -52,6 +55,8 @@ function parseFlags(args, repeatable = []) {
 let warned = false;
 async function send(ev) {
   const conn = readConnection();
+  const tty = ev.key.match(/^shell:(.+)/)?.[1];
+  ev = { ...ev, ...(tty && { session: ttySession(tty) || undefined }), threadId: process.env.THREADS_ID, itemId: process.env.THREADS_ITEM };
   try {
     if (!conn) throw new Error('not running');
     const res = await fetch(`http://127.0.0.1:${conn.port}/v1/events`, {
@@ -113,10 +118,9 @@ function spawnWatched(cmd, onOutput) {
   // `script` keeps a real TTY (colors, prompts, progress bars) and copies everything to a log we tail.
   const log = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'threads-')), 'out.log');
   fs.writeFileSync(log, '');
-  const q = s => `'${s.replace(/'/g, `'\\''`)}'`;
   const child = process.platform === 'darwin'
     ? spawn('script', ['-q', '-F', log, ...cmd], { stdio: 'inherit' })
-    : spawn('script', ['-q', '-f', '-e', '-c', cmd.map(q).join(' '), log], { stdio: 'inherit' });
+    : spawn('script', ['-q', '-f', '-e', '-c', cmd.map(shq).join(' '), log], { stdio: 'inherit' });
   const fd = fs.openSync(log, 'r');
   let pos = 0;
   const buf = Buffer.alloc(64 * 1024);
@@ -131,7 +135,17 @@ async function watch(args) {
   const split = args.indexOf('--');
   const cmd = split >= 0 ? args.slice(split + 1) : [];
   if (!cmd.length) { console.error('usage: threads watch [options] -- <command...>'); process.exit(2); }
-  const f = parseFlags(split >= 0 ? args.slice(0, split) : [], ['match', 'off']);
+  return watchCommand(cmd, parseFlags(args.slice(0, split), ['match', 'off']));
+}
+
+const run = args => {
+  const line = args.join(' ');
+  if (!line) { console.error("usage: threads run '<shell line>'"); process.exit(2); }
+  const shell = process.env.SHELL || '/bin/sh';
+  return watchCommand([shell, ...lineArgs(shell, line)], { title: line });
+};
+
+async function watchCommand(cmd, f) {
   const opts = { match: f.match || [], silence: Number(f.silence) || 300, maxMem: Number(f.maxMem) || 4096 };
   const key = `watch:${os.hostname()}:${process.pid}`;
   const title = f.title || cmd.join(' ');
@@ -180,40 +194,11 @@ async function pin(args) {
   console.log(`Pinned "${title}". With the shell hook, commands here that run 10s+ will ring.`);
 }
 
-function shellInit([shell = path.basename(process.env.SHELL || 'zsh')]) {
-  const send = (ttyExpr, bg) => `${SELF} event --source shell --kind exit --key "shell:${ttyExpr}" --title "$_threads_cmd" --exit $code --duration $d >/dev/null 2>&1 ${bg}`;
-  if (shell === 'zsh') {
-    console.log(`zmodload zsh/datetime
-_threads_preexec() { _threads_cmd="$1"; _threads_start=$EPOCHSECONDS; }
-_threads_precmd() {
-  local code=$?; [[ -z $_threads_start ]] && return
-  local d=$((EPOCHSECONDS - _threads_start)); unset _threads_start
-  (( d >= \${THREADS_MIN_SECONDS:-10} )) && ${send('$TTY', '&!')}
+function printShellInit([shell = path.basename(process.env.SHELL || 'zsh')]) {
+  const text = shellInit(shell);
+  if (!text) { console.error('supported shells: zsh, bash'); process.exit(2); }
+  console.log(text);
 }
-autoload -Uz add-zsh-hook; add-zsh-hook preexec _threads_preexec; add-zsh-hook precmd _threads_precmd
-threads() { ${SELF} "$@"; }`);
-  } else if (shell === 'bash') {
-    console.log(`_threads_tty=$(tty)
-_threads_preexec() { [[ -n $_threads_start || $BASH_COMMAND == _threads_precmd* ]] && return; _threads_cmd=$BASH_COMMAND; _threads_start=$SECONDS; }
-_threads_precmd() {
-  local code=$?; [[ -z $_threads_start ]] && return
-  local d=$((SECONDS - _threads_start)); unset _threads_start
-  (( d >= \${THREADS_MIN_SECONDS:-10} )) && (${send('$_threads_tty', '&')})
-}
-trap '_threads_preexec' DEBUG
-PROMPT_COMMAND="_threads_precmd\${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
-threads() { ${SELF} "$@"; }`);
-  } else { console.error('supported shells: zsh, bash'); process.exit(2); }
-}
-
-const CLAUDE_EVENTS = {
-  SessionStart: { kind: 'pin', level: 'info', state: 'running', message: 'Claude Code session started' },
-  UserPromptSubmit: { kind: 'agent', level: 'info', state: 'running', message: 'working on your prompt' },
-  PostToolUse: { kind: 'agent', level: 'info', state: 'running', message: 'working', create: false },
-  Notification: { kind: 'agent', level: 'needs-you', state: 'waiting' },
-  Stop: { kind: 'agent', level: 'done', state: 'waiting', message: 'Claude finished, your turn' },
-  SessionEnd: { kind: 'agent', level: 'info', state: 'done', message: 'session ended', create: false },
-};
 
 async function claudeHook() {
   let input = {};
@@ -228,12 +213,13 @@ async function claudeHook() {
     title: `Claude: ${path.basename(input.cwd || process.cwd())}`,
     source: 'agent', create: true, focus, ...spec,
     message: spec.message || input.message || 'Claude needs you',
+    agentSession: input.session_id,
   });
 }
 
 function installClaudeHooks() {
   const file = path.join(os.homedir(), '.claude', 'settings.json');
-  const command = `${SELF} claude-hook`;
+  const command = claudeHookCommand();
   let settings = {};
   if (fs.existsSync(file)) {
     settings = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -265,11 +251,11 @@ function uninstallClaudeHooks() {
 }
 
 const commands = {
-  watch, event, pin,
+  watch, run, event, pin,
   'uninstall-claude-hooks': uninstallClaudeHooks,
   'claude-hook': claudeHook,
   'install-claude-hooks': installClaudeHooks,
-  'shell-init': shellInit,
+  'shell-init': printShellInit,
   pair: () => { const c = readConnection(); if (!c) { console.error('Threads app is not running'); process.exit(1); } console.log(`${c.port}:${c.token}`); },
   detectors: () => detectors.forEach(d => console.log(`${d.id.padEnd(10)} ${d.description}`)),
 };

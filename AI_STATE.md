@@ -25,6 +25,11 @@
 - `build/threads` → `threads` command inside the Mac app; runs the CLI in Electron's Node mode, so users need no Node
 - `.github/workflows/release.yml` + `docs/RELEASING.md` → release on a `v*` tag: an unsigned zip for the Homebrew formula, or a signed dmg and pkg once the Apple secrets exist
 - `docs/INSTALL.md` → install guide and platform notes
+- `docs/SUGGESTIONS.md` → numbered ideas, starting with Start (open terminals, tabs and apps from a thread); built ones marked ✅
+- `src/items.js` → a thread's started terminals/agents and how their states combine. Pure, tested.
+- `src/start.js` → writes the launcher script, zsh/bash startup files and Claude settings for a started tab (`<userData>/start/`)
+- `src/shellHooks.js` → shell hook and Claude hook definitions shared by app and CLI; runs the CLI with Electron when there is no Node
+- `src/ttySession.js` → tells a tab from a later one on the same TTY; checks which started tabs are alive
 - `src/settings.html` + `src/settings.js` → Settings window (general, sounds/quiet hours, appearance, pairing); `src/accelerator.js` shared shortcut helpers
 - `assets/trayTemplate*.png` → generated monochrome tray icon
 
@@ -79,6 +84,13 @@
 - Claude hooks now send UserPromptSubmit and PostToolUse (running, info, no create) so a thread leaves "waiting" when work resumes.
 - Detail view: State dropdown, Linked to (↗/📎), "⏱ Still on it" (was "touch": resets idle timer).
 - `scripts/screenshots.js` (+ `demo-preload.js`, `hero.html`) renders `docs/screenshots/*.png` from the real UI with demo data: `./node_modules/.bin/electron scripts/screenshots.js`.
+
+
+### 2026-12-23 — Start: terminals and Claude Code
+- `t.items[]` + `THREADS_ID`/`THREADS_ITEM` env. Events carry `threadId`/`itemId` (win over `key`) and `session` (TTY session leader, so a reused TTY no longer hits the old thread).
+- zsh: own ZDOTDIR with one `.zshenv` that hands ZDOTDIR back; the command is typed at the first prompt via `zle-line-init` (running it in precmd breaks powerlevel10k instant prompt). bash: `--init-file` + PROMPT_COMMAND.
+- API events must never set an item's command/cwd/type (tested).
+- Fixed: `startServer` reported the first port even when it was taken.
 
 ### 2026-12-23 — Mac app packaging
 - electron-builder makes a universal dmg and pkg. Outside the App Store: Developer ID + notarization. No signed build exists yet; it needs the Apple secrets in `docs/RELEASING.md`.

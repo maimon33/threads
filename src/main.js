@@ -1,15 +1,19 @@
-const { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, Notification, nativeImage, shell, screen, clipboard, nativeTheme } = require('electron');
+const { app, BrowserWindow, Tray, Menu, globalShortcut, ipcMain, Notification, nativeImage, shell, screen, clipboard, nativeTheme, dialog } = require('electron');
 const crypto = require('crypto');
 const { execFile } = require('child_process');
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
-const { newThread, checkBells, needsAttention } = require('./threads');
+const { newThread, parseCapture, checkBells, needsAttention } = require('./threads');
 const { frontApp, openApp } = require('./frontApp');
 const { applyEvent } = require('./events');
 const { startServer } = require('./server');
 const { writeConnection } = require('./connection');
 const loginItem = require('./loginItem');
 const { terminalFor, frontTab, focusTab } = require('./terminalTabs');
+const { newItem, closeItem, syncThread } = require('./items');
+const { ttySession, alivePids } = require('./ttySession');
+const start = require('./start');
 
 const HOTKEYS = ['CommandOrControl+Shift+Space', 'Control+Alt+Space', 'CommandOrControl+Shift+.', 'Alt+Shift+T'];
 const dataFile = () => path.join(app.getPath('userData'), 'threads.json');
@@ -17,7 +21,7 @@ const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 const SELF = ['Electron', 'threads', 'Threads'];
 
 let threads = [];
-let win, settingsWin, tray, stripBounds, hotkey, lastApp = null, captureApp = null, settings = {}, eventServer = null;
+let win, settingsWin, tray, stripBounds, hotkey, lastApp = null, lastTerminal = null, captureApp = null, settings = {}, eventServer = null;
 const APPEARANCE = { theme: 'system', accent: '#30d158', opacity: 100, fontSize: 13, width: 340, position: 'top-right', bubbleShape: 'circle', bubbleSize: 44 };
 const look = () => ({ ...APPEARANCE, ...settings.appearance });
 const SOUNDS = { changed: 'Pop', done: 'Glass', failed: 'Basso', 'needs-you': 'Ping' };
@@ -38,13 +42,73 @@ async function jump(t) {
   } else if (t.focus?.app || t.app) openApp(t.focus?.app || t.app);
 }
 
+async function jumpItem(item) {
+  const a = item?.tab?.app;
+  if (a && !await focusTab(a.name, item.tab.tty)) openApp(a);
+}
+
+const OPEN_TIMEOUT = 60_000;
+const findItem = (id, itemId) => {
+  const t = threads.find(x => x.id === id);
+  return { t, item: t?.items?.find(i => i.id === itemId) };
+};
+
+async function openItem(t, item) {
+  const userData = app.getPath('userData');
+  Object.assign(item, { open: true, tab: null, state: null, message: 'opening', at: Date.now() });
+  if (t.state === 'done') Object.assign(t, { state: 'running', stateLocked: false });
+  t.touchedAt = Date.now();
+  changed();
+  let r;
+  try {
+    const file = start.writeLauncher({ userData, threadId: t.id, item, claude: settings.claudeCommand || 'claude' });
+    r = await start.openLauncher(file, lastTerminal);
+  } catch (e) { r = { error: e.message }; }
+  if (r.error) closeItem(t, item, Date.now(), `could not open: ${r.error.slice(0, 160)}`);
+  else item.app = r.app;
+  changed();
+}
+
+const expandHome = p => (p === '~' || p.startsWith('~/') ? path.join(os.homedir(), p.slice(1)) : p);
+
+function startItem(id, { type, command, cwd }) {
+  const t = threads.find(x => x.id === id);
+  if (!t) return { error: 'That thread is gone' };
+  if (!start.supported()) return { error: 'Start does not support Windows yet' };
+  const dir = expandHome((cwd || '').trim() || os.homedir());
+  try { if (!fs.statSync(dir).isDirectory()) throw 0; } catch { return { error: `No such folder: ${dir}` }; }
+  const item = newItem({ type, command: (command || '').replace(/[\r\n]+/g, ' ').trim(), cwd: dir });
+  (t.items ||= []).push(item);
+  settings.startFolder = dir;
+  saveSettings();
+  openItem(t, item);
+  return {};
+}
+
+// Notices tabs that opened and tabs that closed.
+function checkItems() {
+  const open = threads.flatMap(t => (t.items || []).filter(i => i.open).map(item => ({ t, item })));
+  if (!open.length) return;
+  let dirty = false;
+  for (const { t, item } of open) {
+    if (item.tab) continue;
+    const tab = start.readTab(app.getPath('userData'), item.id);
+    if (tab) { item.tab = { ...tab, app: item.app }; if (!item.state) item.message = 'open'; dirty = true; }
+    else if (Date.now() - item.at > OPEN_TIMEOUT) { closeItem(t, item, Date.now(), 'the terminal did not open'); dirty = true; }
+  }
+  const tabs = open.filter(({ item }) => item.tab);
+  const alive = alivePids(tabs.map(({ item }) => item.tab));
+  for (const { t, item } of tabs) if (!alive.has(item.tab.pid)) { closeItem(t, item); dirty = true; }
+  if (dirty) changed();
+}
+
 function onEvent(ev) {
-  const { thread, bell } = applyEvent(threads, ev, settings, Date.now(), newThread);
+  const { thread, item, bell } = applyEvent(threads, ev, settings, Date.now(), newThread);
   if (!thread) return null;
   if (bell) {
     if (!bell.silent) playSound(bell.level);
     const n = new Notification({ title: `🔔 ${thread.title}`, body: ev.message || ev.kind, silent: true });
-    n.on('click', () => jump(thread));
+    n.on('click', () => (item ? jumpItem(item) : jump(thread)));
     n.show();
   }
   changed();
@@ -120,7 +184,7 @@ function applyAppearance(reposition = false) {
 
 const publicSettings = () => ({
   appearance: look(), hotkey, login: loginItem.isEnabled(), sound: settings.sound !== false,
-  idleMin: settings.idleMin || 25, quietHours: settings.quietHours || null,
+  idleMin: settings.idleMin || 25, claudeCommand: settings.claudeCommand || 'claude', quietHours: settings.quietHours || null,
   pairing: eventServer ? `${eventServer.port}:${settings.token}` : null,
 });
 
@@ -170,7 +234,7 @@ async function pinTerminalTab() {
   }
   const tab = await frontTab(a.name);
   if (tab.error) return new Notification({ title: 'Threads could not read the tab', body: tab.error.slice(0, 200) }).show();
-  onEvent({ key: `shell:${tab.tty}`, title: tab.title || `${a.name} ${tab.tty}`, source: 'shell', kind: 'pin', level: 'info',
+  onEvent({ key: `shell:${tab.tty}`, session: ttySession(tab.tty) || undefined, title: tab.title || `${a.name} ${tab.tty}`, source: 'shell', kind: 'pin', level: 'info',
     message: `pinned ${tab.tty}`, create: true, focus: { app: { name: a.name, bundle: a.bundle }, tty: tab.tty } });
   showWin();
 }
@@ -179,6 +243,7 @@ async function trackFrontApp() {
   if (win?.isFocused()) return;
   const a = await frontApp(false);
   if (a && !SELF.includes(a.name)) lastApp = a;
+  if (terminalFor(a?.name)) lastTerminal = a.name;
 }
 
 function showWin(capture = false) {
@@ -232,12 +297,39 @@ const update = (id, fn) => {
 
 ipcMain.on('add', (_, line) => {
   if (!line.trim()) return;
-  threads.unshift({ ...newThread(line, Date.now(), settings.idleMin), app: captureApp || lastApp });
+  const t = { ...newThread(line, Date.now(), settings.idleMin), app: captureApp || lastApp };
+  threads.unshift(t);
   captureApp = null;
   changed();
+  const { start: command } = parseCapture(line);
+  if (!command) return;
+  const { error } = startItem(t.id, { type: 'terminal', command, cwd: settings.startFolder });
+  if (error) new Notification({ title: 'Threads could not start it', body: error }).show();
 });
 ipcMain.on('link', (_, id) => update(id, t => { t.app = lastApp; }));
 ipcMain.on('jump', (_, id) => { const t = threads.find(x => x.id === id); if (t) { jump(t); update(id, () => {}); } });
+ipcMain.handle('start-defaults', (_, id) => ({ cwd: threads.find(t => t.id === id)?.items?.at(-1)?.cwd || settings.startFolder || os.homedir() }));
+ipcMain.handle('start-item', (_, id, what) => startItem(id, what));
+ipcMain.handle('choose-folder', async (_, from) => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'], defaultPath: expandHome(from || '~') });
+  return r.canceled ? null : r.filePaths[0];
+});
+// ↗ on an open item goes to its tab; on a closed one it opens it again.
+ipcMain.on('open-item', (_, id, itemId) => {
+  const { t, item } = findItem(id, itemId);
+  if (!item) return;
+  if (item.open) jumpItem(item); else openItem(t, item);
+  t.rungAt = null;
+  changed();
+});
+ipcMain.on('remove-item', (_, id, itemId) => {
+  const { t, item } = findItem(id, itemId);
+  if (!item) return;
+  t.items = t.items.filter(i => i !== item);
+  start.forget(app.getPath('userData'), itemId);
+  syncThread(t);
+  changed();
+});
 ipcMain.on('mute', (_, id, kind) => update(id, t => { t.mute = [...new Set([...(t.mute || []), kind])]; }));
 ipcMain.on('state', (_, id, state, note) => update(id, t => {
   t.stateLocked = state !== 'auto';
@@ -246,7 +338,7 @@ ipcMain.on('state', (_, id, state, note) => update(id, t => {
 }));
 ipcMain.on('seen', (_, id) => { const t = threads.find(x => x.id === id); if (t) { t.rungAt = null; changed(); } });
 ipcMain.on('touch', (_, id) => update(id, () => {}));
-ipcMain.on('remove', (_, id) => { threads = threads.filter(t => t.id !== id); changed(); });
+ipcMain.on('remove', (_, id) => { for (const i of threads.find(t => t.id === id)?.items || []) start.forget(app.getPath('userData'), i.id); threads = threads.filter(t => t.id !== id); changed(); });
 ipcMain.on('move', (_, id, dir) => {
   const i = threads.findIndex(t => t.id === id), j = i + dir;
   if (i < 0 || j < 0 || j >= threads.length) return;
@@ -282,6 +374,7 @@ app.whenReady().then(() => {
   }, e => new Notification({ title: 'Threads', body: e.message }).show());
   setInterval(trackFrontApp, 2_000);
   setInterval(ring, 15_000);
+  setInterval(checkItems, 2_000);
   ring();
 });
 
