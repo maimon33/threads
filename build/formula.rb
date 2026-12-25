@@ -5,6 +5,11 @@ class Threads < Formula
   sha256 "SHA256"
   license "MIT"
 
+  bottle do
+    root_url "https://github.com/maimon33/threads/releases/download/vVERSION"
+    sha256 cellar: :any_skip_relocation, all: "BOTTLE_SUM"
+  end
+
   depends_on :macos
 
   def install
