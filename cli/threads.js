@@ -14,6 +14,8 @@ const { shq, lineArgs, shellInit, CLAUDE_EVENTS, claudeHookCommand } = require('
 // Set when the app runs this file with Electron. Commands started from here must not inherit it.
 delete process.env.ELECTRON_RUN_AS_NODE;
 
+const isClaudeHook = h => /threads(\.js)?"? claude-hook/.test(h.command);
+
 const HELP = `threads — send terminal activity to the Threads app
 
   threads watch [options] -- <command...>   run a command and ring on exit, prompts, errors, tests, stalls
@@ -226,7 +228,7 @@ function installClaudeHooks() {
   settings.hooks ||= {};
   for (const name of Object.keys(CLAUDE_EVENTS)) {
     const groups = settings.hooks[name] ||= [];
-    const already = groups.some(g => g.hooks?.some(h => h.command?.includes('threads.js') && h.command.includes('claude-hook')));
+    const already = groups.some(g => g.hooks?.some(isClaudeHook));
     if (!already) groups.push({ hooks: [{ type: 'command', command }] });
   }
   fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -240,7 +242,7 @@ function uninstallClaudeHooks() {
   const settings = JSON.parse(fs.readFileSync(file, 'utf8'));
   for (const [name, groups] of Object.entries(settings.hooks || {})) {
     const kept = groups
-      .map(g => ({ ...g, hooks: (g.hooks || []).filter(h => !(h.command?.includes('threads.js') && h.command.includes('claude-hook'))) }))
+      .map(g => ({ ...g, hooks: (g.hooks || []).filter(h => !isClaudeHook(h)) }))
       .filter(g => g.hooks.length);
     if (kept.length) settings.hooks[name] = kept; else delete settings.hooks[name];
   }

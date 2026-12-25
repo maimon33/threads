@@ -21,6 +21,9 @@
 - `src/terminalTabs.js` → macOS AppleScript for iTerm2/Terminal: read the front tab's TTY, focus a tab by TTY
 - `install.sh` / `install.ps1` → source installers (clone or use own checkout, npm ci, `threads` on PATH, launcher, opt-in shell/Claude hooks, `--uninstall`)
 - `scripts/screenshots.js` → regenerates `docs/screenshots/*.png` (README images) offscreen from the real renderer with demo data
+- `package.json` `build` + `build/` → electron-builder config for the Mac app (universal dmg + pkg), icon, entitlements, pkg postinstall, Homebrew templates (`build/formula.rb` for unsigned builds, `build/cask.rb` for signed)
+- `build/threads` → `threads` command inside the Mac app; runs the CLI in Electron's Node mode, so users need no Node
+- `.github/workflows/release.yml` + `docs/RELEASING.md` → release on a `v*` tag: an unsigned zip for the Homebrew formula, or a signed dmg and pkg once the Apple secrets exist
 - `docs/INSTALL.md` → install guide and platform notes
 - `docs/SUGGESTIONS.md` → numbered ideas, starting with Start (open terminals, tabs and apps from a thread); built ones marked ✅
 - `src/items.js` → a thread's started terminals/agents and how their states combine. Pure, tested.
@@ -88,3 +91,15 @@
 - zsh: own ZDOTDIR with one `.zshenv` that hands ZDOTDIR back; the command is typed at the first prompt via `zle-line-init` (running it in precmd breaks powerlevel10k instant prompt). bash: `--init-file` + PROMPT_COMMAND.
 - API events must never set an item's command/cwd/type (tested).
 - Fixed: `startServer` reported the first port even when it was taken.
+
+### 2026-12-23 — Mac app packaging
+- electron-builder makes a universal dmg and pkg. Outside the App Store: Developer ID + notarization. No signed build exists yet; it needs the Apple secrets in `docs/RELEASING.md`.
+- `build.productName` is "Threads", but the top-level `name` must stay `threads` (no top-level `productName`): Electron derives the userData folder from it, and the CLI looks there.
+- Hardened runtime needs the `apple-events` entitlement and `NSAppleEventsUsageDescription`, or tab pinning and focusing stop working.
+- `THREADS_BIN` (set by `build/threads`) is what the shell and Claude hooks call in the packaged app.
+- Follow-up: after the first signed release, add the cask to `maimon33/homebrew-tap` and switch README, INSTALL.md and maimons.dev/threads.html to it.
+
+### 2026-12-24 — Homebrew without Apple signing
+- Assi put Apple signing off until later. Until then Homebrew uses a formula, because a cask quarantines the app and macOS blocks it. dmg and pkg wait for signing.
+- The formula keeps the zip packed until `post_install_steps`: Homebrew rewrites library ids in the keg and fails on Electron's framework.
+- The app lives in Homebrew's folder, not /Applications. Start at login after `brew upgrade` is untested there.

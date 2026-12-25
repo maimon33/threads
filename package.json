@@ -6,13 +6,64 @@
   "scripts": {
     "start": "electron .",
     "app": "open -n node_modules/electron/dist/Electron.app --args \"$PWD\"",
-    "test": "node --test"
+    "test": "node --test",
+    "dist": "electron-builder --mac --publish never",
+    "dist:unsigned": "electron-builder --mac zip --universal --publish never -c.mac.identity=- -c.mac.hardenedRuntime=false"
   },
   "devDependencies": {
-    "electron": "^39.0.0"
+    "electron": "^39.0.0",
+    "electron-builder": "^26.18.0"
   },
   "bin": {
     "threads": "cli/threads.js"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "build": {
+    "appId": "io.github.maimon33.threads",
+    "productName": "Threads",
+    "files": [
+      "src/**",
+      "cli/**",
+      "assets/**",
+      "LICENSE"
+    ],
+    "extraResources": [
+      {
+        "from": "extension",
+        "to": "extension"
+      },
+      {
+        "from": "build/threads",
+        "to": "bin/threads"
+      }
+    ],
+    "artifactName": "Threads-${version}.${ext}",
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": "universal"
+        },
+        {
+          "target": "pkg",
+          "arch": "universal"
+        }
+      ],
+      "category": "public.app-category.productivity",
+      "minimumSystemVersion": "12.0",
+      "extendInfo": {
+        "NSAppleEventsUsageDescription": "Threads reads and focuses your terminal tabs, and reads window titles, so it can take you back to them."
+      }
+    },
+    "dmg": {
+      "sign": true,
+      "writeUpdateInfo": false
+    },
+    "pkg": {
+      "allowAnywhere": false,
+      "allowCurrentUserHome": false,
+      "isRelocatable": false
+    },
+    "publish": null
+  }
 }

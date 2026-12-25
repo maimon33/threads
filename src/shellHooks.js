@@ -1,11 +1,16 @@
 // What Threads puts into shells and Claude Code so they report back. Shared by the CLI and the app.
+const fs = require('fs');
 const path = require('path');
 
 const CLI = path.join(__dirname, '..', 'cli', 'threads.js');
 const shq = s => `'${String(s).replace(/'/g, `'\\''`)}'`;
 
-// Runs the CLI from any shell. Inside the app there may be no Node installed, so Electron runs it as Node.
-const selfCommand = () => `${process.versions.electron ? 'env ELECTRON_RUN_AS_NODE=1 ' : ''}${JSON.stringify(process.execPath)} ${JSON.stringify(CLI)}`;
+// Runs the CLI from any shell. The packaged Mac app has a wrapper for this (build/threads), because users may have no Node.
+function selfCommand() {
+  const wrapper = process.env.THREADS_BIN || (process.resourcesPath && path.join(process.resourcesPath, 'bin', 'threads'));
+  if (wrapper && (process.env.THREADS_BIN || fs.existsSync(wrapper))) return JSON.stringify(wrapper);
+  return `${process.versions.electron ? 'env ELECTRON_RUN_AS_NODE=1 ' : ''}${JSON.stringify(process.execPath)} ${JSON.stringify(CLI)}`;
+}
 
 // Arguments that run one line with your aliases. In bash we load your startup file silently ourselves (macOS users keep
 // theirs in .bash_profile), so that an error it prints is not taken for the command failing.
