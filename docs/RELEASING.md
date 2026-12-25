@@ -11,7 +11,7 @@ Then copy the Homebrew file from the run's summary page to [homebrew-tap](https:
 
 | | Without the Apple secrets | With the Apple secrets |
 |---|---|---|
-| Release files | `Threads-X.Y.Z.zip`, for Homebrew only | signed and notarized `.dmg` and `.pkg` |
+| Release files | `Threads-X.Y.Z.zip` and a prebuilt bottle, for Homebrew only | signed and notarized `.dmg` and `.pkg` |
 | Homebrew | formula (`build/formula.rb`) | cask (`build/cask.rb`) |
 
 macOS only checks downloads marked as quarantined. Browsers and Homebrew casks add that mark, so an unsigned dmg, pkg or cask is blocked until the user allows it in System Settings → Privacy & Security. Homebrew formulas don't add it, so the formula opens normally. When you switch to the cask, delete the formula from the tap.

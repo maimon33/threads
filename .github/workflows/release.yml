@@ -54,10 +54,21 @@ jobs:
         run: |
           if [ "$SIGNED" = true ]; then files=(dist/*.dmg dist/*.pkg); else files=(dist/*.zip); fi
           gh release create "$VERSION" "${files[@]}" --verify-tag --generate-notes
+      - name: Add a Homebrew bottle so users need no compiler
+        if: env.SIGNED == 'false'
+        run: |
+          brew tap maimon33/tap
+          sum=$(shasum -a 256 dist/*.zip | cut -d' ' -f1)
+          sed "s/VERSION/${VERSION#v}/g; s/SHA256/$sum/; /bottle do/,/^  end/d" build/formula.rb > "$(brew --repository maimon33/tap)/Formula/threads.rb"
+          brew install --build-bottle maimon33/tap/threads
+          brew bottle --no-rebuild maimon33/tap/threads
+          mv threads--*.bottle.tar.gz "dist/threads-${VERSION#v}.all.bottle.tar.gz"
+          gh release upload "$VERSION" dist/*.bottle.tar.gz
       - name: Print the Homebrew file
         run: |
           if [ "$SIGNED" = true ]; then file=$(echo dist/*.dmg) template=build/cask.rb target=Casks/threads.rb
           else file=$(echo dist/*.zip) template=build/formula.rb target=Formula/threads.rb; fi
           sha=$(shasum -a 256 "$file" | cut -d' ' -f1)
+          bottle=$([ "$SIGNED" = true ] || shasum -a 256 dist/*.bottle.tar.gz | cut -d' ' -f1)
           { echo "Copy to \`$target\` in maimon33/homebrew-tap:"; echo '```ruby'
-            sed "s/VERSION/${VERSION#v}/g; s/SHA256/$sha/" $template; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            sed "s/VERSION/${VERSION#v}/g; s/SHA256/$sha/; s/BOTTLE_SUM/$bottle/" $template; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

@@ -1,6 +1,22 @@
 # Installing Threads
 
-Threads runs on macOS, Windows and Linux. For now it installs from source. Packaged downloads (.dmg, .exe, AppImage) are planned.
+Threads runs on macOS, Windows and Linux. On macOS, install it with Homebrew. On Windows and Linux it installs from source for now.
+
+## macOS: Homebrew
+
+```bash
+brew install maimon33/tap/threads
+```
+
+This installs the app and the `threads` command. You don't need Node.js or git. Start it with:
+
+```bash
+open "$(brew --prefix threads)/Threads.app"
+```
+
+Update with `brew upgrade threads`. The app is not signed by Apple yet, so macOS can ask again for permissions such as Accessibility after an update.
+
+The rest of this page covers installing from source, which also works on macOS.
 
 ## Requirements
 
@@ -65,7 +81,7 @@ Or run it without installing anything: `npm install && npm start`.
 ### Browser extension (Chrome, Edge, Brave, Arc)
 
 1. Open `chrome://extensions` (Edge: `edge://extensions`) and turn on **Developer mode**.
-2. Choose **Load unpacked** and pick the `extension` folder inside the install folder (`~/.threads-app/extension`).
+2. Choose **Load unpacked** and pick the `extension` folder inside the install folder (`~/.threads-app/extension`). With Homebrew, run `open "$(brew --prefix threads)/Threads.app/Contents/Resources"` to find it.
 3. In Threads, open ⚙ Settings and copy the **pairing code**. Paste it in the extension's options page.
 
 ## Platform notes
@@ -73,7 +89,7 @@ Or run it without installing anything: `npm install && npm start`.
 **macOS**
 - The first time you pin an iTerm2 or Terminal tab, macOS asks whether Threads may control it. Say OK.
 - To show window titles on linked threads, allow Threads under System Settings → Privacy & Security → Accessibility. This is optional.
-- The Dock and menu bar show the Electron icon until packaged builds exist.
+- When installed from source, the Dock and menu bar show the Electron icon.
 
 **Linux**
 - Tested on Debian 12 (bookworm). Desktop distros already have Electron's libraries. Minimal or server installs need them: `sudo apt install libnss3 libgtk-3-0 libasound2 libgbm1 libxss1`.
@@ -87,6 +103,8 @@ Or run it without installing anything: `npm install && npm start`.
 - Before uninstalling, turn off **Start at login** in the tray menu if you turned it on.
 
 ## Uninstall
+
+With Homebrew, quit Threads and run `brew uninstall threads`. Your threads and settings are kept. From source:
 
 ```bash
 ~/.threads-app/install.sh --uninstall          # add --purge to delete your threads too
