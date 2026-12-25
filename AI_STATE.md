@@ -91,3 +91,12 @@
 - Assi put Apple signing off until later. Until then Homebrew uses a formula, because a cask quarantines the app and macOS blocks it. dmg and pkg wait for signing.
 - The formula keeps the zip packed until `post_install_steps`: Homebrew rewrites library ids in the keg and fails on Electron's framework.
 - The app lives in Homebrew's folder, not /Applications. Start at login after `brew upgrade` is untested there.
+
+### 2026-12-24 — v0.1.0 released through Homebrew
+- `brew install maimon33/tap/threads` works; README and INSTALL.md lead with it on macOS. The formula is `Formula/threads.rb` in `maimon33/homebrew-tap`.
+- `dist:unsigned` sets `mac.notarize=false`: the App Store Connect key secrets exist but the certificates don't, and electron-builder notarizes whenever the key variables are set.
+- maimons.dev/threads.html still shows the old install command.
+
+### 2026-12-25 — Prebuilt Homebrew bottle
+- Without a bottle, Homebrew treats the formula as a source build and needs a working compiler. That failed on Intel Homebrew running on Apple silicon with macOS 27.
+- One `all` bottle covers every macOS version and chip, because the app is universal. The release workflow builds and uploads it.
